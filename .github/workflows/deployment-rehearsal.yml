@@ -2,9 +2,6 @@ name: Deployment Rehearsal
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'codex/phase-05-deployment-rehearsal'
 
 permissions:
   contents: read

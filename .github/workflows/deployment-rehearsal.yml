@@ -538,8 +538,9 @@ jobs:
               ops_counts = json.loads(run(["php", "-r", controlled_ops_php], stage_dir).stdout.strip().splitlines()[-1])
               assert ops_counts["status"] == "down" and ops_counts["incidents"] == 1 and ops_counts["notifications"] == 1
 
-              # Overlap lock check on sitepulse:check-monitors
-              overlap = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $l=Illuminate\\Support\\Facades\\Cache::lock('sitepulse:check-monitors:execution', 60); assert($l->get()); try { $c=Illuminate\\Support\\Facades\\Artisan::call('sitepulse:check-monitors'); echo json_encode(['exit'=>$c,'out'=>trim(Illuminate\\Support\\Facades\\Artisan::output())]); } finally { $l->release(); }"], stage_dir).stdout.strip().splitlines()[-1])
+              # Overlap lock check on sitepulse:check-monitors (do not use PHP assert(), which is disabled when zend.assertions=-1)
+              overlap = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $l=Illuminate\\Support\\Facades\\Cache::lock('sitepulse:check-monitors:execution', 60); if (!$l->get()) { fwrite(STDERR, 'lock acquire failed'); exit(1); } try { $c=Illuminate\\Support\\Facades\\Artisan::call('sitepulse:check-monitors'); echo json_encode(['exit'=>$c,'out'=>trim(Illuminate\\Support\\Facades\\Artisan::output())]); } finally { $l->release(); }"], stage_dir).stdout.strip().splitlines()[-1])
+              assert overlap["exit"] == 0 and "overlap lock is currently held" in overlap["out"], f"Overlap lock check failed: {overlap}"
 
               # Safe CLI failure reporting & opt-in schedule:run
               disp_off = run(["php", "artisan", "sitepulse:dispatch-notifications"], stage_dir, check=False)
@@ -633,9 +634,15 @@ jobs:
                   "mandatory_starttls": run_smtp("accept", "starttls", True),
                   "untrusted_ca_rejected": run_smtp("accept", "implicit", False),
                   "missing_starttls_rejected": run_smtp("no-starttls", "starttls", True),
-                  "smtp_5xx_terminal": run_smtp("reject-550", "starttls", True),
-                  "smtp_4xx_retryable": run_smtp("reject-451", "starttls", True),
+                  "smtp_5xx_terminal": run_smtp("permanent", "starttls", True),
+                  "smtp_4xx_retryable": run_smtp("temporary", "starttls", True),
               }
+              assert smtp_res["implicit_tls"]["sent"] == 1 and smtp_res["implicit_tls"]["status"] == "sent", smtp_res
+              assert smtp_res["mandatory_starttls"]["sent"] == 1 and smtp_res["mandatory_starttls"]["status"] == "sent", smtp_res
+              assert smtp_res["untrusted_ca_rejected"]["failed"] == 1 and smtp_res["untrusted_ca_rejected"]["has_retry"], smtp_res
+              assert smtp_res["missing_starttls_rejected"]["failed"] == 1 and smtp_res["missing_starttls_rejected"]["has_retry"], smtp_res
+              assert smtp_res["smtp_5xx_terminal"]["failed"] == 1 and not smtp_res["smtp_5xx_terminal"]["has_retry"], smtp_res
+              assert smtp_res["smtp_4xx_retryable"]["failed"] == 1 and smtp_res["smtp_4xx_retryable"]["has_retry"], smtp_res
               # Verify config:cache timeout clamp (60->5) & conflicting MAIL_URL vs MAIL_SCHEME rejection
               update_env(os.path.join(stage_dir, ".env"), {"MAIL_MAILER": "smtp", "MAIL_SCHEME": "smtps", "MAIL_HOST": "127.0.0.1", "MAIL_PORT": "465", "MAIL_TIMEOUT": "60", "SITEPULSE_ALERTS_ENABLED": "true"})
               run(["php", "artisan", "config:cache"], stage_dir)

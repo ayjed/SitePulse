@@ -56,6 +56,12 @@ The [loopback SMTP worker](../../tests/Support/smtp-fixture-worker.php) negotiat
 
 The draft PR records exact-head GitHub Actions evidence.
 
+## Closeout correction
+
+The P04-03 closeout found that Laravel forwarded a resolved `verify_peer=false` option to Symfony. A construction-only loopback probe showed that the SMTP socket then disabled both certificate and hostname verification, including under implicit TLS and required STARTTLS. The corrected mail manager rejects the resolved option before constructing the transport or claiming an event. Regression cases cover both schemes, malformed values, direct configuration and cached configuration with synthetic DSN credentials. The broader policy for requiring encryption on every SMTP connection remains a separate decision. The [production mail configuration](../HOSTING_REQUIREMENTS.md#37-email-delivery-requirements) gives the encrypted configuration choices.
+
+Five new regression cases failed against the original implementation. After the correction, the focused SMTP, notification concurrency and incident suites passed 74 tests with 550 assertions. Pint, Git whitespace checks and Composer validation, locked platform requirements and advisory audit passed. The advisory audit reported zero known advisories. This correction needs fresh exact-head CI and renewed merge authorization.
+
 ## Acceptance prerequisites
 
 Review this evidence, the exact-head PHP 8.3 and 8.4 SQLite and MySQL 8.0 results, and the Chromium check before authorizing a merge. P04-04 requires a separate authorization and retains the complete security evidence, authentication/rate-limit review and FR-5/FR-6 reconciliation. The Phase 05 manual accessibility release gate remains open.

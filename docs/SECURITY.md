@@ -125,6 +125,7 @@ Redirects are traversed step-by-step up to max 3 hops, re-executing full canonic
 - SitePulse resolves the current eligible monitor owner server-side, validates the address and disallows global mail recipient overrides for alert dispatch. Owner authorization establishes account privileges. Mailbox ownership requires separate verification.
 - Alert HTML uses escaped values. URL display removes userinfo, query and fragment data before truncation. Monitor names and incident reasons are bounded, and the subject normalizes controls and line breaks. Operators should avoid putting secrets in monitor names or URL paths.
 - The dispatcher logs normalized outcomes and database identifiers. It omits provider exception text, SMTP transcripts, DSNs, credentials and recipient addresses. An invalid SMTP configuration stops dispatch before an event is claimed.
+- The resolved alert mailer rejects settings that disable peer certificate and hostname validation. Use implicit TLS or require STARTTLS for production alerts. The default opportunistic STARTTLS policy can fall back to plaintext when the server offers no TLS. [Production mail configuration](HOSTING_REQUIREMENTS.md#37-email-delivery-requirements)
 - Claim fencing protects outbox state after expiry, supersession or worker replacement. A warning is checked against current persisted state before submission. Monitor or owner changes can race with an SMTP call already in progress. [P04-03 verification](audits/P04_03_NOTIFICATION_RELIABILITY.md)
 
 ---

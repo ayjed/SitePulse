@@ -45,6 +45,12 @@ class BoundedSmtpMailManager extends MailManager
             throw new InvalidArgumentException('SitePulse alerts require a valid SMTP configuration.');
         }
 
+        // Symfony disables certificate and hostname verification when this option resolves to false.
+        $verifyPeer = $config['verify_peer'] ?? true;
+        if ($verifyPeer !== '' && ! filter_var($verifyPeer, FILTER_VALIDATE_BOOLEAN)) {
+            throw new InvalidArgumentException('SMTP certificate and hostname verification must remain enabled.');
+        }
+
         // Laravel treats the URL scheme as the driver and merges query options last.
         // SMTPS uses the SMTP factory with an explicit implicit-TLS scheme.
         $config['transport'] = 'smtp';

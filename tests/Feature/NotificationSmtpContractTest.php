@@ -125,17 +125,17 @@ test('constructs the actual bounded SMTP socket after resolving the environment 
     'DSN upper cap' => [3, 'smtp://127.0.0.1:2525?timeout=99999999999999999999', 5.0],
     'DSN invalid type' => [3, 'smtp://127.0.0.1:2525?timeout[]=2', 5.0],
     'DSN without timeout' => [3, 'smtp://127.0.0.1:2525', 3.0],
-    'implicit TLS' => [3, 'smtps://127.0.0.1:2465?timeout=8', 5.0],
+    'implicit TLS' => [3, 'smtps://127.0.0.1:2465?timeout=8&verify_peer=1', 5.0],
 ]);
 
-test('builds the effective SMTP stream from cached configuration rather than inherited environment', function () {
+test('resolves cached SMTP timeout and peer verification before building the transport', function (string $cachedOptions, string $expected) {
     $relativeCachePath = 'storage/framework/cache/smtp-'.bin2hex(random_bytes(8)).'.php';
     $cachePath = base_path($relativeCachePath);
     $environment = [
         'APP_CONFIG_CACHE' => $relativeCachePath,
         'MAIL_MAILER' => 'smtp',
         'MAIL_TIMEOUT' => '3',
-        'MAIL_URL' => 'smtp://127.0.0.1:2525?timeout=17',
+        'MAIL_URL' => 'smtps://user:dsn-secret-canary@127.0.0.1:2465?'.$cachedOptions,
     ];
     try {
         $cache = new Process([PHP_BINARY, 'artisan', 'config:cache'], base_path(), $environment, timeout: 20);
@@ -144,18 +144,26 @@ test('builds the effective SMTP stream from cached configuration rather than inh
 require 'vendor/autoload.php';
 $app = require 'bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-$transport = $app->make('mail.manager')->mailer()->getSymfonyTransport();
-echo $transport->getStream()->getTimeout();
+$manager = $app->make('mail.manager');
+try {
+    echo $manager->mailer()->getSymfonyTransport()->getStream()->getTimeout();
+} catch (InvalidArgumentException $error) {
+    echo $error->getMessage();
+}
 PHP,
         ], base_path(), array_replace($environment, ['MAIL_URL' => 'smtp://127.0.0.1:2525?timeout=1']), timeout: 20);
         $probe->mustRun();
-        expect(trim($probe->getOutput()))->toBe('5');
+        expect(trim($probe->getOutput()))->toBe($expected)
+            ->and($probe->getErrorOutput())->toBe('');
     } finally {
         if (is_file($cachePath)) {
             unlink($cachePath);
         }
     }
-});
+})->with([
+    'clamps the cached timeout' => ['timeout=17', '5'],
+    'rejects cached peer verification opt-out' => ['timeout=17&verify_peer=0', 'SMTP certificate and hostname verification must remain enabled.'],
+]);
 
 test('rejects unsupported or invalid resolved mail configuration before claiming', function (string $mailer, ?string $url) {
     $event = smtpContractEvent();
@@ -180,7 +188,19 @@ test('rejects unsupported or invalid resolved mail configuration before claiming
     'URL driver replacement' => ['smtp', 'smtp://user:dsn-secret-canary@127.0.0.1?driver=log'],
     'scheme replacement' => ['smtp', 'log://user:dsn-secret-canary@127.0.0.1?driver=smtp'],
     'malformed URL' => ['smtp', 'smtp://user:dsn-secret-canary@127.0.0.1:99999'],
+    'implicit TLS peer verification disabled' => ['smtp', 'smtps://user:dsn-secret-canary@127.0.0.1:2465?verify_peer=false'],
+    'STARTTLS peer verification disabled' => ['smtp', 'smtp://user:dsn-secret-canary@127.0.0.1:2587?require_tls=true&verify_peer=0'],
+    'invalid peer verification value' => ['smtp', 'smtp://user:dsn-secret-canary@127.0.0.1:2587?verify_peer=invalid'],
 ]);
+
+test('rejects a peer verification opt-out supplied directly in the SMTP mailer configuration', function () {
+    config(['mail.mailers.smtp.verify_peer' => false]);
+
+    expect(fn () => app(BoundedSmtpMailManager::class)->mailer())->toThrow(
+        InvalidArgumentException::class,
+        'SMTP certificate and hostname verification must remain enabled.',
+    );
+});
 
 test('rejects a global recipient override before claiming an alert', function () {
     $event = smtpContractEvent();

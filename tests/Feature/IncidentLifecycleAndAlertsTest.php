@@ -32,7 +32,7 @@ use Tests\Support\AcknowledgedMailFake;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.scheme' => 'smtps']);
 });
 
 function bindFakeSequenceHttpClient(array $outcomesByUrl): SafeHttpClient

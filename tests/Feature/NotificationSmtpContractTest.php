@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Process\Process;
 use Tests\Support\AcknowledgedMailFake;
+use Tests\Support\SmtpTestCertificate;
 
 uses(RefreshDatabase::class);
 
@@ -31,7 +32,8 @@ beforeEach(function () {
         'sitepulse.alerts_enabled' => true,
         'mail.default' => 'smtp',
         'mail.mailers.smtp.url' => null,
-        'mail.mailers.smtp.scheme' => 'smtp',
+        'mail.mailers.smtp.scheme' => null,
+        'mail.mailers.smtp.require_tls' => true,
         'mail.mailers.smtp.host' => '127.0.0.1',
         'mail.mailers.smtp.username' => null,
         'mail.mailers.smtp.password' => null,
@@ -76,12 +78,17 @@ function persistNotificationTlsObservation(Monitor $monitor, ?CarbonImmutable $e
 }
 
 /** @return array{Process, array<string, mixed>} */
-function dispatchWithSmtpFixture(string $scenario, ?Closure $beforeDispatch = null): array
-{
-    $fixture = new Process([PHP_BINARY, base_path('tests/Support/smtp-fixture-worker.php'), $scenario]);
+function dispatchWithSmtpFixture(
+    string $scenario,
+    ?Closure $beforeDispatch = null,
+    string $mode = 'starttls',
+    string $certificate = 'trusted',
+): array {
+    $cert = SmtpTestCertificate::create($certificate);
+    $fixture = new Process([PHP_BINARY, base_path('tests/Support/smtp-fixture-worker.php'), $scenario, $mode, $cert->bundlePath()]);
     $fixture->setTimeout(12);
-    $fixture->start();
     try {
+        $fixture->start();
         $output = '';
         $ready = $fixture->waitUntil(static function (string $type, string $chunk) use (&$output): bool {
             $output .= $type === Process::OUT ? $chunk : '';
@@ -92,20 +99,29 @@ function dispatchWithSmtpFixture(string $scenario, ?Closure $beforeDispatch = nu
             throw new RuntimeException('Local SMTP fixture did not become ready.');
         }
 
-        config(['mail.mailers.smtp.port' => (int) $matches[1]]);
+        config(['mail.mailers.smtp.port' => (int) $matches[1], 'mail.mailers.smtp.scheme' => $mode === 'implicit' ? 'smtps' : 'smtp']);
+        $manager = app(BoundedSmtpMailManager::class);
+        if ($certificate !== 'untrusted') {
+            $stream = $manager->mailer('smtp')->getSymfonyTransport()->getStream();
+            $options = $stream->getStreamOptions();
+            // Trust only the disposable fixture CA on this socket. PHP still verifies chain and host.
+            $options['ssl']['cafile'] = $cert->caPath();
+            $stream->setStreamOptions($options);
+        }
         $beforeDispatch?->__invoke($fixture);
 
         try {
             $result = app(NotificationDispatcher::class)->dispatchPending();
         } finally {
             // Disconnect before waiting for the controlled server's QUIT handler.
-            app(BoundedSmtpMailManager::class)->purge('smtp');
+            $manager->purge('smtp');
         }
         $fixture->wait();
 
         return [$fixture, $result];
     } finally {
         $fixture->stop(0);
+        $cert->remove();
     }
 }
 
@@ -114,6 +130,7 @@ test('constructs the actual bounded SMTP socket after resolving the environment 
     $manager = app(BoundedSmtpMailManager::class);
     expect(app('mail.manager'))->toBe($manager)
         ->and($manager->supportsAlerts())->toBeTrue()
+        ->and($manager->mailer()->getSymfonyTransport()->isTlsRequired())->toBeTrue()
         ->and($manager->mailer()->getSymfonyTransport()->getStream()->getTimeout())->toBe($expected);
 })->with([
     'ordinary' => [3, null, 3.0],
@@ -133,7 +150,10 @@ test('resolves cached SMTP timeout and peer verification before building the tra
     $cachePath = base_path($relativeCachePath);
     $environment = [
         'APP_CONFIG_CACHE' => $relativeCachePath,
+        'APP_ENV' => 'production',
         'MAIL_MAILER' => 'smtp',
+        'MAIL_SCHEME' => 'null',
+        'MAIL_REQUIRE_TLS' => 'null',
         'MAIL_TIMEOUT' => '3',
         'MAIL_URL' => 'smtps://user:dsn-secret-canary@127.0.0.1:2465?'.$cachedOptions,
     ];
@@ -163,6 +183,8 @@ PHP,
 })->with([
     'clamps the cached timeout' => ['timeout=17', '5'],
     'rejects cached peer verification opt-out' => ['timeout=17&verify_peer=0', 'SMTP certificate and hostname verification must remain enabled.'],
+    'rejects cached conflicting schemes' => ['timeout=17&scheme=smtp', 'SMTP TLS schemes must agree.'],
+    'rejects cached cleartext compatibility flag' => ['timeout=17&require_tls=false', 'SMTP requires implicit TLS or mandatory STARTTLS.'],
 ]);
 
 test('rejects unsupported or invalid resolved mail configuration before claiming', function (string $mailer, ?string $url) {
@@ -211,6 +233,56 @@ test('rejects a global recipient override before claiming an alert', function ()
         ->and($event->refresh()->delivery_status)->toBe(NotificationDeliveryStatus::PENDING);
 });
 
+test('reports a database failure in the actual notification command without disclosing database configuration', function () {
+    $canary = 'sitepulse-db-path-canary-'.bin2hex(random_bytes(6));
+    $dispatch = new Process([PHP_BINARY, 'artisan', 'sitepulse:dispatch-notifications', '--no-ansi'], base_path(), [
+        'APP_ENV' => 'production',
+        'APP_DEBUG' => 'false',
+        'APP_CONFIG_CACHE' => 'storage/framework/cache/'.$canary.'.php',
+        'CACHE_STORE' => 'array',
+        'DB_CONNECTION' => 'sqlite',
+        'DB_DATABASE' => sys_get_temp_dir().'/'.$canary.'/missing.sqlite',
+        'DB_URL' => '',
+        'LOG_CHANNEL' => 'stderr',
+        'MAIL_MAILER' => 'smtp',
+        'MAIL_SCHEME' => 'smtps',
+        'MAIL_REQUIRE_TLS' => 'null',
+        'MAIL_URL' => '',
+        'SITEPULSE_ALERTS_ENABLED' => 'true',
+    ], timeout: 20);
+    $dispatch->run();
+
+    expect($dispatch->getExitCode())->toBe(1)
+        ->and($dispatch->getOutput())->toContain('Notification dispatch aborted after a database error.')
+        ->and($dispatch->getErrorOutput())->toContain('SitePulse notification dispatch aborted after a database error.')
+        ->and($dispatch->getOutput().$dispatch->getErrorOutput())->not->toContain($canary);
+});
+
+test('rejects insecure and conflicting effective TLS requirements before an event claim', function (array $settings) {
+    $event = smtpContractEvent();
+    config($settings);
+    Mail::shouldReceive('to')->never();
+
+    expect(app(NotificationDispatcher::class)->dispatchPending()['smtpConfigured'])->toBeFalse()
+        ->and($event->refresh()->delivery_status)->toBe(NotificationDeliveryStatus::PENDING)
+        ->and($event->attempts)->toBe(0)
+        ->and($event->claim_version)->toBe(0);
+})->with([
+    'plain config' => [['mail.mailers.smtp.require_tls' => null]],
+    'port alone' => [['mail.mailers.smtp.require_tls' => null, 'mail.mailers.smtp.port' => 465]],
+    'opportunistic DSN' => [['mail.mailers.smtp.require_tls' => null, 'mail.mailers.smtp.url' => 'smtp://127.0.0.1:2587']],
+    'disabled STARTTLS' => [['mail.mailers.smtp.url' => 'smtp://127.0.0.1:2587?auto_tls=false']],
+    'malformed STARTTLS flag' => [['mail.mailers.smtp.url' => 'smtp://127.0.0.1:2587?auto_tls[]=true']],
+    'disabled required TLS' => [['mail.mailers.smtp.url' => 'smtp://127.0.0.1:2587?require_tls=false']],
+    'malformed required TLS' => [['mail.mailers.smtp.url' => 'smtp://127.0.0.1:2587?require_tls=maybe']],
+    'disabled hostname verification' => [['mail.mailers.smtp.url' => 'smtps://127.0.0.1:2465?verify_peer_name=0']],
+    'malformed hostname verification' => [['mail.mailers.smtp.url' => 'smtps://127.0.0.1:2465?verify_peer_name[]=1']],
+    'empty verification flag' => [['mail.mailers.smtp.url' => 'smtps://127.0.0.1:2465?verify_peer=']],
+    'conflicting DSN scheme option' => [['mail.mailers.smtp.url' => 'smtps://127.0.0.1:2465?scheme=smtp']],
+    'conflicting configured scheme' => [['mail.mailers.smtp.scheme' => 'smtp', 'mail.mailers.smtp.url' => 'smtps://127.0.0.1:2465']],
+    'malformed configured scheme' => [['mail.mailers.smtp.scheme' => ['smtps']]],
+]);
+
 test('observes real loopback SMTP acknowledgement and failure boundaries', function (string $scenario, string $milestone, ?string $error, bool $retries) {
     $event = smtpContractEvent();
     Log::spy();
@@ -237,6 +309,39 @@ test('observes real loopback SMTP acknowledgement and failure boundaries', funct
     'disconnect before acceptance' => ['close', 'CLOSED_BEFORE_GREETING', NotificationDispatcher::SMTP_UNCONFIRMED, true],
     'socket inactivity' => ['timeout', 'CLIENT_CLOSED_WITHOUT_GREETING', NotificationDispatcher::SMTP_UNCONFIRMED, true],
     'disconnect after DATA' => ['ambiguous', 'DATA_RECEIVED', NotificationDispatcher::SMTP_UNCONFIRMED, true],
+]);
+
+test('sends the SMTP envelope only after authenticated TLS and rejects invalid certificates', function (
+    string $scenario,
+    string $mode,
+    string $certificate,
+    string $milestone,
+    bool $accepted,
+) {
+    $event = smtpContractEvent();
+    [$fixture, $result] = dispatchWithSmtpFixture($scenario, mode: $mode, certificate: $certificate);
+    $output = $fixture->getOutput();
+
+    expect($fixture->getExitCode())->toBe(0)
+        ->and($output)->toContain($milestone)
+        ->and($output)->not->toContain('PLAINTEXT_ENVELOPE')
+        ->and($result['sent'])->toBe($accepted ? 1 : 0)
+        ->and($event->refresh()->is_success)->toBe($accepted);
+
+    if ($accepted) {
+        expect($output)->toContain("TLS_ACTIVE\nENCRYPTED_ENVELOPE\n")
+            ->and($output)->toContain('ACKNOWLEDGED');
+    } else {
+        expect($output)->not->toContain('ENCRYPTED_ENVELOPE')
+            ->and($event->error_message)->toBe(NotificationDispatcher::SMTP_UNCONFIRMED);
+    }
+})->with([
+    'matching implicit TLS' => ['accept', 'implicit', 'trusted', 'TLS_ACTIVE', true],
+    'matching mandatory STARTTLS' => ['accept', 'starttls', 'trusted', 'TLS_ACTIVE', true],
+    'untrusted implicit TLS leaf' => ['accept', 'implicit', 'untrusted', 'TLS_REJECTED', false],
+    'STARTTLS host mismatch' => ['accept', 'starttls', 'mismatch', 'TLS_REJECTED', false],
+    'expired implicit TLS leaf' => ['accept', 'implicit', 'expired', 'TLS_REJECTED', false],
+    'mandatory STARTTLS unavailable' => ['no-starttls', 'starttls', 'trusted', 'STARTTLS_UNAVAILABLE', false],
 ]);
 
 test('recovers an acknowledged SMTP send after an injected pre-commit database failure', function () {

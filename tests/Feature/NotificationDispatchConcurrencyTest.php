@@ -27,7 +27,7 @@ use Tests\Support\AcknowledgedMailFake;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null, 'mail.mailers.smtp.scheme' => 'smtps']);
 });
 
 function makePendingAlertNotification(string $suffix = '1', string $ownerEmail = 'owner@example.test'): IncidentNotification

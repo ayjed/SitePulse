@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Support\Notifications\NotificationDispatcher;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use PDOException;
 
 /**
  * Dispatches bounded pending outage, recovery, and TLS alert notifications from the durable DB outbox.
@@ -65,10 +67,18 @@ class DispatchNotificationsCommand extends Command
             $deadline = min($deadlineCeiling, $requestedDeadline);
         }
 
-        $report = $dispatcher->dispatchPending(
-            limit: $limit,
-            deadlineSeconds: $deadline,
-        );
+        try {
+            $report = $dispatcher->dispatchPending(
+                limit: $limit,
+                deadlineSeconds: $deadline,
+            );
+        } catch (PDOException) {
+            // Laravel query exceptions can include credentials, paths and interpolated outbox data.
+            Log::error('SitePulse notification dispatch aborted after a database error.');
+            $this->error('Notification dispatch aborted after a database error.');
+
+            return self::FAILURE;
+        }
 
         if (! $report['alertsEnabled']) {
             $this->warn('Skipped notification dispatch: SITEPULSE_ALERTS_ENABLED is disabled.');

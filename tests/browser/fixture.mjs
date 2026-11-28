@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,9 +46,14 @@ export async function startSite(empty) {
         DB_CONNECTION: 'sqlite',
         DB_DATABASE: database,
         SESSION_DRIVER: 'file',
+        SESSION_LIFETIME: '120',
         CACHE_STORE: 'array',
         QUEUE_CONNECTION: 'sync',
         MAIL_MAILER: 'array',
+        SITEPULSE_SCHEDULED_CHECKS_ENABLED: 'false',
+        SITEPULSE_ALERTS_ENABLED: 'false',
+        SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED: 'false',
+        SITEPULSE_PRUNE_CHECKS_ENABLED: 'false',
         BCRYPT_ROUNDS: '4',
     };
     const invoke = (...args) => execFileSync('php', [...phpOptions, 'tests/browser/site.php', ...args], { env, encoding: 'utf8' });
@@ -73,6 +78,13 @@ export async function startSite(empty) {
             password,
             state: () => JSON.parse(invoke('state')),
             resolve: () => invoke('resolve'),
+            expireSessions: async () => {
+                const sessions = join(directory, 'storage', 'framework', 'sessions');
+                const files = (await readdir(sessions, { withFileTypes: true })).filter(file => file.isFile());
+                const expired = new Date(Date.now() - 121 * 60 * 1000);
+                await Promise.all(files.map(file => utimes(join(sessions, file.name), expired, expired)));
+                return files.length;
+            },
             stop: async () => {
                 if (server.exitCode === null && server.signalCode === null) {
                     const closed = once(server, 'exit');

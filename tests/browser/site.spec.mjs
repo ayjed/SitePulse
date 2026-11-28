@@ -99,6 +99,7 @@ test('dashboard refresh and history interactions stay synchronized under overlap
     expect(response.ok()).toBe(true);
     expect(response.headers()['cache-control']).toMatch(/no-store/);
     await expect(status.getByRole('button', { name: 'Refresh' })).toBeFocused();
+    await expect(status.getByRole('status')).toHaveText('Monitor request finished.');
     await status.getByRole('link', { name: /^Payments/ }).press('Enter');
     await expect(page.getByText('80%', { exact: true })).toHaveCount(3);
     await expect(page.getByText('65 completed checks', { exact: true })).toHaveCount(3);
@@ -136,6 +137,7 @@ test('dashboard refresh and history interactions stay synchronized under overlap
         held.release();
     }
     await expect(next).toHaveAttribute('aria-disabled', 'false');
+    await expect(page.getByRole('status').filter({ hasText: 'History request finished.' })).toHaveCount(1);
     await expect(cutoff).toHaveAttribute('datetime', originalCutoff);
     const table = page.getByRole('region', { name: 'Check history' }).getByRole('table');
     await expect(table.getByText('0 ms', { exact: true })).toHaveCount(0);

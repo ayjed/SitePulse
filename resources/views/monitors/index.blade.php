@@ -62,14 +62,14 @@
                         <tbody class="divide-y divide-stone-200 dark:divide-stone-800">
                             @foreach ($monitors as $monitor)
                                 <tr>
-                                    <td class="px-4 py-4">
+                                    <th scope="row" class="px-4 py-4 font-normal">
                                         <a href="{{ route('monitors.show', $monitor) }}" class="font-semibold text-stone-950 hover:underline dark:text-stone-50">
                                             {{ $monitor->name }}
                                         </a>
                                         <div class="mt-1 break-all font-mono text-xs text-stone-600 dark:text-stone-400">
                                             {{ $monitor->url }}
                                         </div>
-                                    </td>
+                                    </th>
                                     <td class="px-4 py-4">
                                         <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold {{ $monitor->status->badgeClasses() }}">
                                             {{ $monitor->status->label() }}
@@ -85,12 +85,14 @@
                                         <div class="flex flex-wrap items-center gap-2">
                                             <a
                                                 href="{{ route('monitors.show', $monitor) }}"
+                                                aria-label="View {{ $monitor->name }}"
                                                 class="inline-flex min-h-[44px] items-center rounded-md border border-stone-400 px-3 py-1.5 text-xs font-medium text-stone-900 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800"
                                             >
                                                 View
                                             </a>
                                             <a
                                                 href="{{ route('monitors.edit', $monitor) }}"
+                                                aria-label="Edit {{ $monitor->name }}"
                                                 class="inline-flex min-h-[44px] items-center rounded-md border border-stone-400 px-3 py-1.5 text-xs font-medium text-stone-900 hover:bg-stone-100 dark:border-stone-700 dark:text-stone-100 dark:hover:bg-stone-800"
                                             >
                                                 Edit
@@ -100,6 +102,7 @@
                                                     @csrf
                                                     <button
                                                         type="submit"
+                                                        aria-label="Resume {{ $monitor->name }}"
                                                         class="min-h-[44px] rounded-md border border-emerald-500 px-3 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-200 dark:hover:bg-emerald-950/60"
                                                     >
                                                         Resume
@@ -110,6 +113,7 @@
                                                     @csrf
                                                     <button
                                                         type="submit"
+                                                        aria-label="Pause {{ $monitor->name }}"
                                                         class="min-h-[44px] rounded-md border border-amber-500 px-3 py-1.5 text-xs font-medium text-amber-950 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-200 dark:hover:bg-amber-950/60"
                                                     >
                                                         Pause

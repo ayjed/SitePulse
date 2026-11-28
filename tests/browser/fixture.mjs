@@ -1,7 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,7 +18,7 @@ async function loopbackPort() {
     return port;
 }
 
-export async function startSite(empty) {
+export async function startSite(empty, { sessionLifetime = 120, cacheConfig = false } = {}) {
     await stat('public/build/manifest.json');
     const viteHot = await stat('public/hot').catch(error => {
         if (error.code !== 'ENOENT') throw error;
@@ -46,7 +46,7 @@ export async function startSite(empty) {
         DB_CONNECTION: 'sqlite',
         DB_DATABASE: database,
         SESSION_DRIVER: 'file',
-        SESSION_LIFETIME: '120',
+        SESSION_LIFETIME: String(sessionLifetime),
         CACHE_STORE: 'array',
         QUEUE_CONNECTION: 'sync',
         MAIL_MAILER: 'array',
@@ -65,6 +65,7 @@ export async function startSite(empty) {
         await writeFile(database, '', { mode: 0o600 });
         await writeFile(join(directory, 'browser-fixture'), '', { mode: 0o600 });
         invoke('setup', empty ? 'empty' : 'populated');
+        if (cacheConfig) invoke('cache-config');
         server = spawn('php', [...phpOptions, '-S', '127.0.0.1:' + port, '-t', 'public', 'tests/browser/site.php'], { env, stdio: 'ignore' });
         await expect.poll(async () => {
             try {
@@ -78,13 +79,7 @@ export async function startSite(empty) {
             password,
             state: () => JSON.parse(invoke('state')),
             resolve: () => invoke('resolve'),
-            expireSessions: async () => {
-                const sessions = join(directory, 'storage', 'framework', 'sessions');
-                const files = (await readdir(sessions, { withFileTypes: true })).filter(file => file.isFile());
-                const expired = new Date(Date.now() - 121 * 60 * 1000);
-                await Promise.all(files.map(file => utimes(join(sessions, file.name), expired, expired)));
-                return files.length;
-            },
+            ageOwnerSession: seconds => Number(invoke('age-owner-session', String(seconds))),
             stop: async () => {
                 if (server.exitCode === null && server.signalCode === null) {
                     const closed = once(server, 'exit');
@@ -103,8 +98,10 @@ export async function startSite(empty) {
 
 export const test = base.extend({
     emptySite: [false, { option: true }],
-    site: async ({ emptySite }, use) => {
-        const site = await startSite(emptySite);
+    sessionLifetime: [120, { option: true }],
+    cacheConfig: [false, { option: true }],
+    site: async ({ emptySite, sessionLifetime, cacheConfig }, use) => {
+        const site = await startSite(emptySite, { sessionLifetime, cacheConfig });
         try {
             await use(site);
         } finally {

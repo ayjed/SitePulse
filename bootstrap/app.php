@@ -5,9 +5,11 @@ use App\Console\Commands\CreateOwnerCommand;
 use App\Console\Commands\DispatchNotificationsCommand;
 use App\Console\Commands\PruneChecksCommand;
 use App\Http\Middleware\ApplySecurityHeaders;
+use App\Http\Middleware\EnforceOwnerIdleDeadline;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,11 +26,18 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
             ApplySecurityHeaders::class,
+            EnforceOwnerIdleDeadline::class,
         ]);
 
         $middleware->redirectGuestsTo(static fn (): string => route('login'));
         $middleware->redirectUsersTo(static fn (): string => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(static function (Response $response): Response {
+            if (request()->routeIs('owner-session.*')) {
+                $response->headers->set('Cache-Control', 'no-store, private');
+            }
+
+            return $response;
+        });
     })->create();

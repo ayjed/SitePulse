@@ -45,6 +45,27 @@ if (PHP_SAPI === 'cli-server') {
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 
+if ($argv[1] === 'cache-config') {
+    exit($kernel->call('config:cache'));
+}
+
+if ($argv[1] === 'age-owner-session' && ctype_digit($argv[2] ?? '')) {
+    $count = 0;
+    foreach (glob($directory.'/storage/framework/sessions/*') as $path) {
+        $session = json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        if (! isset($session['owner_idle_deadline'])) {
+            continue;
+        }
+
+        $session['owner_idle_deadline'] -= (int) $argv[2];
+        file_put_contents($path, json_encode($session, JSON_THROW_ON_ERROR), LOCK_EX);
+        $count++;
+    }
+    echo $count;
+
+    return;
+}
+
 if ($argv[1] === 'state') {
     echo Monitor::query()->orderBy('id')->get(['id', 'name', 'status'])->toJson();
 

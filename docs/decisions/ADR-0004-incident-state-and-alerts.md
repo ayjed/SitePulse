@@ -4,6 +4,8 @@
 **Date:** 2026-11-23  
 **Deciders:** Lead Architect, Maintainer (@ayjed)
 
+**Amended:** 2026-11-28, by maintainer authorization for P04-03. This amendment reconciles FR-6 and the Phase 04 exit criterion with the approved delivery contract.
+
 ## Context
 A monitoring system must provide actionable, trusted alerts. If an alert fires on every temporary network blip (false positives) or floods the user's inbox with repeat emails every minute during an outage (alert fatigue), the tool loses its utility.
 
@@ -19,9 +21,9 @@ Furthermore, SitePulse aims to run in environments without long-running queue wo
    - *Pros:*
      - Requires $N$ consecutive failures (default: 2) before declaring an outage (`DOWN`).
      - Requires $M$ consecutive successes (default: 2) before declaring recovery (`OPERATIONAL`).
-     - Alerts fire strictly on state *transitions*, not on steady-state intervals.
-     - Persists notification dispatch in an `incident_notifications` table with unique constraints, ensuring absolute idempotency.
-     - Outbound email operations are bounded by strict 5-second connection timeouts, preventing SMTP delays from blocking the monitor execution cycle.
+     - Incident alerts originate from confirmed state transitions.
+     - Unique constraints protect durable notification event identity in `incident_notifications`.
+     - The independent dispatcher keeps SMTP time outside monitor execution.
    - *Cons:*
      - Minor delay in outage confirmation (e.g., 2 minutes if check interval is 1 minute). This is an acceptable and desirable tradeoff for reliability.
 
@@ -30,27 +32,32 @@ Furthermore, SitePulse aims to run in environments without long-running queue wo
    The monitor's lifecycle moves through 4 states:
    - `OPERATIONAL`: Monitor is healthy.
    - `PENDING_DOWN`: One failed check detected. No alert dispatched.
-   - `DOWN`: Two ($N=2$) consecutive failed checks. New `Incident` record opened. "Site Down" email alert queued/dispatched immediately.
+   - `DOWN`: Two ($N=2$) consecutive failed checks. A new `Incident` and its eligible outage event are committed together.
    - `PENDING_RECOVERY`: One successful check detected while in `DOWN` state. Site remains marked down; no alert.
-   - Back to `OPERATIONAL`: Two ($M=2$) consecutive successful checks. `Incident` record closed (resolved_at timestamp set). "Site Recovered" email alert dispatched.
+   - Back to `OPERATIONAL`: Two ($M=2$) consecutive successful checks. The incident closure and its eligible recovery event are committed together.
 
-2. **Notification Delivery & Idempotency:**
-   - Every dispatched alert is recorded in `incident_notifications` with `(incident_id, type)`.
-   - A unique constraint prevents duplicate emails for the same incident lifecycle event.
-   - Email dispatch is executed either via Laravel's `database` queue (processed at the end of the cron tick via `queue:work --stop-when-empty`) or via synchronous mailer with a strict 5-second socket timeout.
+2. **Durable events.** An eligible incident has one distinct outage event and one distinct recovery event. Verified TLS warnings use monitor ID, warning cycle and expiry. The unique outbox record and monitoring-state transition are transactional. Dispatch runs in a separate opt-in command with a claim token and monotonically increasing claim version.
+
+3. **External delivery.** SMTP is the initial supported transport. This amendment narrows the original FR-6 provider list, which included Mailgun, Postmark and Sendmail. Their direct transports and failover are outside the initial delivery contract. Log and array remain available for development and tests. The alert dispatcher leaves events queued and signals a configuration error when a valid SMTP transport is unavailable.
+
+4. **Retries and acknowledgement.** The default is three total claims with retries after 60 and 120 seconds. Structured SMTP 4xx replies and unconfirmed acceptance can be retried. Structured 5xx replies stop that event. Generic exceptions, including authentication exceptions without reliable SMTP reply provenance, have an unconfirmed outcome. A failed event without a retry timestamp stays terminal even if the configured attempt limit rises. Exhausted unconfirmed events can already have been accepted. A successful SMTP acknowledgement establishes provider acceptance only. A lost reply, a process exit or a failed database write after provider acceptance may result in duplicate acceptance on retry.
+
+5. **Timeout and fencing.** The resolved SMTP stream enforces 1–5 seconds of socket inactivity after DSN precedence. The dispatcher deadline limits new claims. DNS, multiple SMTP exchanges and any call already in flight can outlive that deadline or the claim timeout. Fencing protects database writes. It cannot retract a provider submission.
+
+6. **Recipients and stale warnings.** Resolve the current eligible owner from the monitor and validate the address server-side. Owner authorization and control of a mailbox are separate. A TLS warning must still match the monitor's HTTPS origin, warning cycle, verified expiry, current eligibility and queued owner address. Missing observations preserve the last verified state. A superseded warning ends without a retry or an acceptance marker. Monitor or owner state can change after the final read while an SMTP call is in flight.
 
 ## Consequences
-- False-positive alerts caused by momentary internet hiccups are eliminated.
-- Users receive exactly two emails per outage: one when confirmed DOWN, and one when confirmed RECOVERED.
+- Consecutive-check thresholds suppress transient flapping.
+- Durable event uniqueness and bounded attempts are the acceptance criteria. Inbox delivery and external deduplication depend on the provider.
 - Outage metrics (MTTR, duration, incident logs) are accurate and cleanly bounded.
 
-## Reconciliation under review
+## Decision history
 
-The [P04-01 audit](../audits/P04_01_REQUIREMENTS_RECONCILIATION.md#notification-delivery-semantics) documents the implemented database outbox, independent cron dispatcher, and the SMTP acknowledgement gap. The original decision above includes stronger external delivery wording than the implementation can demonstrate. Revised contract wording and any delivery-policy changes await maintainer approval.
+The [P04-01 audit](../audits/P04_01_REQUIREMENTS_RECONCILIATION.md#notification-delivery-semantics) recorded the original exactly-two-email claim and the change-control gap. The 2026-11-28 maintainer authorization approved durable-event wording, the initial SMTP provider scope and bounded retry behavior. [P04-03 verification](../audits/P04_03_NOTIFICATION_RELIABILITY.md)
 
 ## Evidence & Verification
 - Unit tests in Phase 02 and Phase 04 will simulate:
   - Alternating success/fail (flapping) verifying no alerts fire.
-  - 2 consecutive failures triggering exactly 1 "DOWN" alert.
-  - Ongoing failures (checks 3, 4, 5) triggering 0 additional alerts.
-  - 2 consecutive successes triggering exactly 1 "RECOVERED" alert with calculated downtime duration.
+  - 2 consecutive failures producing one durable outage event.
+  - Ongoing failures producing zero additional outage events.
+  - 2 consecutive successes producing one durable recovery event with downtime duration.

@@ -21,7 +21,7 @@ SitePulse provides a self-hosted, lightweight, and trustworthy uptime monitor th
 3. **Indie Developer / Maker:** Self-hosts personal side projects; wants zero-cost, low-maintenance monitoring with SQLite storage.
 
 ### Concrete Use Cases
-- **Use Case 1 (Availability & Outage Alerting):** An e-commerce client site begins throwing 500 errors. SitePulse marks the check as failed, confirms the outage on the second consecutive failure, opens an incident record, and dispatches a single email alert to the site owner. When the site recovers, SitePulse verifies recovery over two consecutive successful checks, closes the incident, and sends a recovery email with downtime duration.
+- **Use Case 1 (Availability & Outage Alerting).** An e-commerce client site begins returning 500 errors. SitePulse confirms the outage on the second consecutive failure and records one outage notification event. Two consecutive successful checks confirm recovery, close the incident and record one recovery event with downtime duration. A separate dispatcher attempts email delivery to the current authorized owner.
 - **Use Case 2 (TLS Certificate Expiration Warning):** A client's Let's Encrypt certificate fails to auto-renew due to an HTTP-01 challenge issue. SitePulse observes that the certificate expires in 14 days and notifies the administrator before browsers start displaying security warnings.
 - **Use Case 3 (Maintenance & Pause):** A developer is deploying a major upgrade. They log into SitePulse, pause the monitor with a single click, perform the deployment, and resume monitoring when verification completes, preventing false incident logs.
 
@@ -66,10 +66,10 @@ SitePulse provides a self-hosted, lightweight, and trustworthy uptime monitor th
 - **Graceful Handling:** Handled independently of HTTP availability (e.g., an expired cert is flagged as a TLS incident without crashing the HTTP checker).
 
 ### 3.6 Notifications & Alerting (FR-6)
-- **Delivery Channel:** Transactional Email (via configured SMTP, Mailgun, Postmark, or Sendmail).
-- **State-Transition Trigger:** Emails are dispatched strictly upon state change (`OPERATIONAL` $\to$ `DOWN`, `DOWN` $\to$ `OPERATIONAL`, and `TLS_EXPIRING_SOON`).
-- **Idempotency & Deduplication:** Guarded by unique constraint in `incident_notifications` to prevent duplicate emails during prolonged outages.
-- **Timeout Protection:** Outbound mail transport limited to 5-second socket timeout to prevent mail delays from blocking health checks.
+- **Delivery channel.** SMTP is the initial external transport. Log and array are development and testing transports. Direct Mailgun and Postmark APIs, Sendmail and failover remain outside the approved initial contract. See the [maintainer amendment to ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md).
+- **Event triggers.** Record eligible outage and recovery transitions and verified TLS expiry warnings in the same transaction as monitor state. Revalidate queued TLS warnings against current monitor and recipient state before dispatch.
+- **Deduplication.** Unique keys in `incident_notifications` govern durable events. Delivery attempts are bounded. A retry after an ambiguous SMTP response or missing application acknowledgement can result in duplicate provider acceptance.
+- **Recipient and timeout.** The separate dispatcher uses the current eligible owner and resolves an SMTP socket inactivity timeout of 1–5 seconds. SMTP runs outside health checks and does not have a strict whole-message deadline.
 
 ### 3.7 Status Dashboard (FR-7)
 - **Overview Screen:** Clean list of all monitors with current status badges (`Operational`, `Down`, `Degraded`, `Paused`).
@@ -95,7 +95,7 @@ SitePulse provides a self-hosted, lightweight, and trustworthy uptime monitor th
 | **Check Latency Budget** | Target 50 monitors checked in $\le 25$ seconds | Asynchronous connection pooling (concurrency 5–10) |
 | **Accessibility** | WCAG 2.1 AA compliant | Axe core audit and keyboard navigation test |
 | **Storage Growth** | Target $\le 50$ MB database size for 10 monitors over 30 days | Measured under SQLite WAL in Phase 02 |
-| **Deterministic Behavior** | 0 duplicate notifications during simulated flapping | Incident state machine unit test suite |
+| **Deterministic behavior** | 0 duplicate durable notification events during simulated flapping | Incident state machine and outbox tests |
 
 ---
 

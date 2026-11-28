@@ -1,10 +1,10 @@
 # Phase 04 — Alerts, TLS, and Hardening
 
-**Status:** IN PROGRESS (P04-02 TLS contract and transport verification in review)
+**Status:** IN PROGRESS (P04-03 notification reliability in review)
 
 ## Proposed execution sequence
 
-The maintainer authorized P04-01 after Phase 03 conditional functional approval took effect through PR #15 at `1034bd6e936aa2a25d49b8ec4f39a19a9c820439`. The [P04-01 reconciliation](../audits/P04_01_REQUIREMENTS_RECONCILIATION.md) maps evidence, gaps and proposed decisions. PR #16 closed P04-01 at `44f9d5132257a9269f216de1b9386defcf2de0db`. The maintainer authorized P04-02 under [ADR-0006](../decisions/ADR-0006-tls-origin-verification.md). [Verification and remaining limitations](../audits/P04_02_TLS_VERIFICATION.md) are in review. P04-03 and P04-04 require subsequent authorization.
+The maintainer authorized P04-01 after Phase 03 conditional functional approval took effect through PR #15 at `1034bd6e936aa2a25d49b8ec4f39a19a9c820439`. PR #16 closed the [P04-01 reconciliation](../audits/P04_01_REQUIREMENTS_RECONCILIATION.md) at `44f9d5132257a9269f216de1b9386defcf2de0db`. PR #17 closed [P04-02 verification](../audits/P04_02_TLS_VERIFICATION.md) at `ce41409203e0547b7c6811f7f207988d55a8a58d` under [ADR-0006](../decisions/ADR-0006-tls-origin-verification.md). The maintainer authorized [P04-03 verification](../audits/P04_03_NOTIFICATION_RELIABILITY.md) and the [ADR-0004 amendment](../decisions/ADR-0004-incident-state-and-alerts.md) on 2026-11-28.
 
 | Task | Depends on | Outcome |
 |---|---|---|
@@ -14,14 +14,16 @@ The maintainer authorized P04-01 after Phase 03 conditional functional approval 
 | 04-04 — Security and acceptance evidence | 04-02 and 04-03 | Run the security and portability suites and collect maintainer review evidence. |
 
 ## Scope
-- [ ] TLS expiry checks with clear failure semantics.
+- [x] TLS expiry checks with clear failure semantics.
 - [ ] Email alerts for confirmed incidents and recoveries.
 - [ ] Notification deduplication and retry behavior.
 - [ ] Full negative-path and SSRF regression tests.
 - [ ] Authentication, rate limit and error-reporting review.
 
 ## Exit criteria
-- [ ] Meet the existing no-duplicate-alert criterion during rechecks and retries. P04-01 identifies its unresolved distinction between unique database events and external SMTP acceptance. Any wording change requires maintainer approval.
-- [ ] HTTPS expiry cases verified.
+- [ ] Verify durable event uniqueness during rechecks and retries, bounded SMTP attempts and stale-warning suppression under the maintainer-approved amendment to ADR-0004.
+- [x] HTTPS expiry cases verified.
 - [ ] Security test plan passes.
 - [ ] Maintainer approves evidence.
+
+P04-04 depends on maintainer acceptance of the P04-03 evidence and separate authorization. It must reconcile FR-5 and FR-6 with the implementation, review authentication, rate limits and diagnostic exposure, and record complete security and SQLite/MySQL portability evidence before Phase 04 approval.

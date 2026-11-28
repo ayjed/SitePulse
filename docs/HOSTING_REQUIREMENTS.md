@@ -84,7 +84,7 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 
 ### 3.7 Email Delivery Requirements
 - Outbound transactional email via SMTP (port 587/465) or API drivers (Mailgun, Postmark, Resend, Amazon SES). PHP `mail()` is discouraged.
-- **Production Mail Config:** Local `.env.example` sets `MAIL_MAILER=log` to avoid accidental outbound messages during development; production deployments **must** configure `MAIL_MAILER=smtp` (or a supported API driver), valid TLS/authentication credentials, `MAIL_FROM_ADDRESS`, and keep SMTP timeout bounded (`config/mail.php` defaults `mailers.smtp.timeout` to `MAIL_TIMEOUT=5` seconds, adhering to the `<= 5s` limit in ADR-0004).
+- **Production mail configuration.** Before opting in to external alerts, configure `MAIL_MAILER=smtp`, provider TLS and authentication, and `MAIL_FROM_ADDRESS`. The application applies the 1–5 second socket inactivity limit after resolving `MAIL_URL`. The local log mailer and the test array mailer leave alert events untouched. See [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md).
 
 ### 3.8 Production Environment Hardening & SQLite Overrides
 - **SQLite Defaults vs Environment Overrides:** `config/database.php` supplies the default SQLite settings (`journal_mode => env('DB_JOURNAL_MODE', 'wal')`, `busy_timeout => env('DB_BUSY_TIMEOUT', 5000)`, `synchronous => env('DB_SYNCHRONOUS', 'normal')`, and `transaction_mode => 'DEFERRED'`). `.env.example` sets only `DB_CONNECTION=sqlite` and leaves those tuning flags unset unless explicitly overridden in `.env`. `phpunit.xml` overrides `DB_DATABASE=:memory:` for isolated test execution (where SQLite WAL is inactive because `:memory:` databases do not persist WAL files).

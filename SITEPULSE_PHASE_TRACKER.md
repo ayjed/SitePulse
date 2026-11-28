@@ -1,13 +1,13 @@
 # SitePulse Master Phase Tracker
 
 **Project:** SitePulse  
-**Current phase:** 04 — Alerts, TLS and hardening (P04-02 TLS contract and transport verification)
+**Current phase:** 04 — Alerts, TLS and hardening (P04-03 notification reliability)
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
 **Approved by:** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28)
 **Approval date:** 2026-11-28
 **Last reviewed:** 2026-11-28
 **Maintainer:** @ayjed  
-**Git tracking:** Branch `codex/phase-04-tls-verification` (from `main` `44f9d51`; `https://github.com/ayjed/SitePulse.git`)
+**Git tracking:** Branch `codex/phase-04-notification-reliability` (from `main` `ce41409`; `https://github.com/ayjed/SitePulse.git`)
 
 ## Status legend
 - `NOT STARTED`: no work approved
@@ -37,7 +37,8 @@
 - [x] Phase 03 conditional functional approval effective through PR #15 (`1034bd6e936aa2a25d49b8ec4f39a19a9c820439`) under [ADR-0005](docs/decisions/ADR-0005-phase-03-accessibility-release-gate.md).
 - [x] Verify the authorized Chromium check was added to active `main` ruleset `28256290` alongside the three PHP checks, all from integration `15368`.
 - [x] Phase 04 P04-01: Maintainer accepted the [reconciliation](docs/audits/P04_01_REQUIREMENTS_RECONCILIATION.md); PR #16 squash-merged at `44f9d5132257a9269f216de1b9386defcf2de0db`.
-- [ ] Phase 04 P04-02: Review the [TLS verification evidence](docs/audits/P04_02_TLS_VERIFICATION.md) and separately authorize merge. P04-03 remains pending.
+- [x] Phase 04 P04-02: Maintainer accepted the [TLS verification evidence](docs/audits/P04_02_TLS_VERIFICATION.md). PR #17 squash-merged at `ce41409203e0547b7c6811f7f207988d55a8a58d` after all four required checks passed in run `46165212083`.
+- [ ] Phase 04 P04-03: Review [notification reliability evidence](docs/audits/P04_03_NOTIFICATION_RELIABILITY.md) and the maintainer-approved [ADR-0004 amendment](docs/decisions/ADR-0004-incident-state-and-alerts.md), then separately authorize a merge. Local verification passed 421 PHP tests with 2,779 assertions and 17 Chromium tests. P04-04 awaits authorization.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.

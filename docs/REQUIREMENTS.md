@@ -56,17 +56,18 @@ SitePulse provides a self-hosted, lightweight, and trustworthy uptime monitor th
 - **Incident Lifecycle:**
   - `OPERATIONAL`: All recent checks healthy.
   - `PENDING_DOWN`: 1 check failed; awaiting confirmation check.
-  - `DOWN`: Confirmed outage; active `Incident` opened; alert sent.
+  - `DOWN`: Confirmed outage. An active `Incident` and its eligible notification event are recorded together.
   - `PENDING_RECOVERY`: 1 successful check following an outage; awaiting confirmation.
 - **Incident Duration:** Calculated precisely between first confirmed failure timestamp and recovery timestamp.
 
 ### 3.5 TLS Certificate Inspection (FR-5)
-- **Certificate Verification:** For HTTPS targets, capture certificate expiration date and issuer during health checks.
-- **Alert Threshold:** Trigger a warning email when remaining certificate validity is $\le 14$ days (configurable).
-- **Graceful Handling:** Handled independently of HTTP availability (e.g., an expired cert is flagged as a TLS incident without crashing the HTTP checker).
+- **Certificate verification.** Validate peer trust and hostname on every HTTPS hop. Use the configured HTTPS origin's verified leaf for expiry and transient issuer data. Persist expiry data when a usable origin observation is available.
+- **Warning threshold.** Queue a warning at or below the configurable default of 14 days, compared in UTC at stored-second precision. Missing metadata preserves the last verified observation. Verified renewal or URL reset updates warning identity.
+- **Availability failure.** A TLS verification error is a normalized failed check and follows the existing FR-4 incident thresholds. A verified certificate nearing expiry can produce a warning independently of a later HTTP failure. [ADR-0006](decisions/ADR-0006-tls-origin-verification.md)
 
 ### 3.6 Notifications & Alerting (FR-6)
 - **Delivery channel.** SMTP is the initial external transport. Log and array are development and testing transports. Direct Mailgun and Postmark APIs, Sendmail and failover remain outside the approved initial contract. See the [maintainer amendment to ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md).
+- **Authenticated TLS.** Alert dispatch requires verified implicit TLS or mandatory STARTTLS. Unsafe or conflicting resolved TLS settings are rejected before an event claim. The approved policy applies independently of the application environment or configured port.
 - **Event triggers.** Record eligible outage and recovery transitions and verified TLS expiry warnings in the same transaction as monitor state. Revalidate queued TLS warnings against current monitor and recipient state before dispatch.
 - **Deduplication.** Unique keys in `incident_notifications` govern durable events. Delivery attempts are bounded. A retry after an ambiguous SMTP response or missing application acknowledgement can result in duplicate provider acceptance.
 - **Recipient and timeout.** The separate dispatcher uses the current eligible owner and resolves an SMTP socket inactivity timeout of 1–5 seconds. SMTP runs outside health checks and does not have a strict whole-message deadline.

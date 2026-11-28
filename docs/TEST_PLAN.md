@@ -98,6 +98,10 @@ Run the metadata unit cases, SafeHttp security and loopback integration suites, 
 
 Run `php artisan test tests/Feature/IncidentLifecycleAndAlertsTest.php tests/Feature/NotificationDispatchConcurrencyTest.php tests/Feature/NotificationSmtpContractTest.php` and the complete suite. The SMTP PHP worker binds to an ephemeral IPv4 loopback port. It emits only protocol milestones and uses synthetic data. Transport tests cover final acknowledgement, 4xx and 5xx replies, inactivity and disconnects. The database-failure fixture proves recovery after an acknowledged exchange. Synthetic cases cover retry exhaustion, stale claims, fencing, origin freshness and recipient authorization. Both database families must pass CI. [P04-03 verification matrix](audits/P04_03_NOTIFICATION_RELIABILITY.md)
 
+### P04-04 final acceptance
+
+Run SEC-01 through SEC-16, real cURL integration, the incident, notification and encrypted SMTP suites, and the owner authentication, CRUD, Livewire and Chromium suites. SMTP tests construct the resolved mailer with cached configuration and check that unsafe configurations leave claims untouched. Actual loopback exchanges cover trusted implicit TLS and mandatory STARTTLS, untrusted, expired and hostname-mismatched certificates, and a server without STARTTLS. Per-socket trust uses a disposable test CA. The fixtures record protocol milestones and discard all message and envelope content. Test the production CLI failure path with a synthetic database configuration canary. Run Composer and both scopes of npm advisory checks against locked dependencies. [Acceptance matrix and reproduction](audits/PHASE_04_FINAL_ACCEPTANCE.md)
+
 ---
 
 ## 3. Evidence Protocol

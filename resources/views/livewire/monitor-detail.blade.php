@@ -1,5 +1,6 @@
 <div class="space-y-5" x-data="{
     historyPending: false,
+    historyStatus: '',
     async runHistoryAction(action, ...parameters) {
         if (this.historyPending) return;
         this.historyPending = true;
@@ -7,6 +8,7 @@
             await this.$wire[action](...parameters);
         } finally {
             this.historyPending = false;
+            this.historyStatus = 'History request finished.';
         }
     },
 }">
@@ -73,7 +75,7 @@
             History cutoff <time id="history-reference" class="font-medium tabular-nums" datetime="{{ $reference->toIso8601String() }}">{{ $reference->format('M j, Y H:i:s') }} UTC</time>
         </p>
         <div class="flex flex-wrap items-center gap-3">
-            <span wire:loading.delay role="status" class="text-sm text-stone-700 dark:text-stone-300">Loading history…</span>
+            <span role="status" aria-atomic="true" x-bind:class="{ 'sr-only': !historyPending }" x-text="historyPending ? 'Loading history…' : historyStatus" class="text-sm text-stone-700 dark:text-stone-300"></span>
             <button type="button" x-on:click="runHistoryAction('refreshSnapshot')" x-bind:aria-disabled="historyPending.toString()" wire:loading.class="opacity-70" class="min-h-[44px] rounded-md border border-stone-400 px-3 text-sm font-medium hover:bg-stone-100 dark:border-stone-600 dark:hover:bg-stone-800">Refresh history</button>
         </div>
     </div>

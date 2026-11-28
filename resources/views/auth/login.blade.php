@@ -88,7 +88,6 @@
                         <button
                             type="button"
                             data-password-toggle="password"
-                            aria-pressed="false"
                             aria-controls="password"
                             aria-label="Show password"
                             class="min-h-[48px] min-w-[64px] rounded-md border border-stone-400 bg-stone-100 px-3 text-sm font-medium text-stone-900 hover:bg-stone-200 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"

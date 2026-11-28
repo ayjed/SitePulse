@@ -1,6 +1,7 @@
 <section class="mt-8 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-xs dark:border-stone-800 dark:bg-stone-900" aria-labelledby="monitor-overview-heading"
     x-data="{
         overviewPending: false,
+        overviewStatus: '',
         async loadOverview(cursor) {
             if (this.overviewPending) return;
             this.overviewPending = true;
@@ -9,13 +10,14 @@
                 else await this.$wire.showPage(cursor);
             } finally {
                 this.overviewPending = false;
+                this.overviewStatus = 'Monitor request finished.';
             }
         },
     }">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-4 py-3 sm:px-6 dark:border-stone-800">
         <h2 id="monitor-overview-heading" class="text-lg font-semibold">Monitor status</h2>
         <div class="flex flex-wrap items-center gap-3">
-            <span wire:loading.delay role="status" class="text-sm text-stone-700 dark:text-stone-300">Loading monitors…</span>
+            <span role="status" aria-atomic="true" x-bind:class="{ 'sr-only': !overviewPending }" x-text="overviewPending ? 'Loading monitors…' : overviewStatus" class="text-sm text-stone-700 dark:text-stone-300"></span>
             <button type="button" x-on:click="loadOverview()" x-bind:aria-disabled="overviewPending.toString()" class="min-h-[44px] rounded-md border border-stone-400 px-3 text-sm font-medium hover:bg-stone-100 aria-disabled:opacity-60 dark:border-stone-600 dark:hover:bg-stone-800">
                 Refresh
             </button>

@@ -4,10 +4,12 @@
 
 SitePulse is currently in pre-release development (**Phase 05 — IN PROGRESS**; no tagged release has been published yet).
 
-- **Private vulnerability reporting status:** As of `2026-11-28`, GitHub Private Vulnerability Reporting is **not enabled** on this repository, and no dedicated security contact email address is published.
+- **Private vulnerability reporting status:** As of `2026-11-28`, GitHub Private Vulnerability Reporting is **enabled** on this repository (`https://github.com/ayjed/SitePulse/security/advisories/new`).
+- **How to report a security vulnerability privately:** Open a confidential advisory report via [GitHub Private Vulnerability Reporting](https://github.com/ayjed/SitePulse/security/advisories/new) (or navigate to the repository **Security** tab -> **Advisories** -> **Report a vulnerability**). No separate security contact email address or bug bounty program is published.
 - **Public issue and PR prohibition:** Do **not** report security vulnerabilities through public GitHub issues, pull requests, comments, or discussions. Do **not** publish exploit payloads, SSRF bypass chains, credential-leak reproductions, private IP targets, or unpatched vulnerability details in public forums.
+- **Scope boundary with Community Conduct:** Non-security community behavior or moderation concerns are **not** security advisories and remain governed separately by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (any dedicated private conduct reporting mechanism remains an outstanding maintainer decision).
 
-Enabling GitHub Private Vulnerability Reporting or an authorized maintainer security contact is an open prerequisite before public release publication (`P05-06` / `P05-07`). Until a private reporting channel is explicitly announced here, hold suspected vulnerability details privately rather than posting them publicly.
+Please share affected version or commit, reproduction steps, impact assessment, and any suggested remediation privately through the advisory form.
 
 ## Supported Versions
 
@@ -20,7 +22,7 @@ Only the active development branch (`main`) receives security fixes during Phase
 
 ## Disclosure & Scope Expectations
 
-Once a private channel is enabled by the maintainer, include sanitized details when reporting:
+When submitting a confidential report through GitHub Private Vulnerability Reporting, include sanitized details:
 - Affected commit SHA or version and component (SSRF client, authentication/session/CSRF, alert dispatch/SMTP TLS, or CLI commands).
 - Minimal non-destructive reproduction steps using RFC 6761 `.test`/loopback fixtures.
 - Impact assessment and suggested remediation if available.

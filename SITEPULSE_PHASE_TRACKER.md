@@ -1,13 +1,13 @@
 # SitePulse Master Phase Tracker
 
 **Project:** SitePulse  
-**Current phase** 05 — Release preparation (P05-03 open-source readiness in review)
+**Current phase** 05 — Release preparation (P05-04 product presentation in review)
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
 **Approved by** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28, Phase 04 approved 2026-11-28)
 **Approval date:** 2026-11-28
 **Last reviewed:** 2026-11-28
 **Maintainer:** @ayjed  
-**Git tracking** Branch `docs/phase-05-open-source-readiness` from `main` `72405034` ([remote](https://github.com/ayjed/SitePulse))
+**Git tracking** Branch `docs/phase-05-product-presentation` from `main` `7f9a5a9e` ([remote](https://github.com/ayjed/SitePulse))
 
 ## Status legend
 - `NOT STARTED`: no work approved
@@ -42,7 +42,8 @@
 - [x] Phase 04 P04-04 maintainer approval effective after the verified merge of PR #19 at `105f94f04a58592af97bd6203b2aad12432c130a`. The [acceptance audit](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) preserves the limitations and evidence.
 - [x] Phase 05 P05-01: Maintainer accepted [installation evidence](docs/audits/P05_01_INSTALLATION_VERIFICATION.md) and limitations; PR #20 squash-merged into `main` at `979f00acdf49e7c856e69750fa2f75a5eed4933e` (post-merge `main` CI run `46174976532` passed).
 - [x] Phase 05 P05-02: Maintainer accepted [deployment rehearsal evidence](docs/audits/P05_02_DEPLOYMENT_REHEARSAL.md) and hosting limitations; PR #21 squash-merged into `main` at `7240503498e56790ebcad63c565fba953f5f0d73` (CI `46178226368`, Rehearsal `46178220115`).
-- [ ] Phase 05 P05-03 [open-source readiness evidence](docs/audits/P05_03_OPEN_SOURCE_READINESS.md) (`LICENSE`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `CHANGELOG.md`, issue/PR templates, and `workflow_dispatch`-only rehearsal trigger) awaits maintainer review (`docs/phase-05-open-source-readiness`). P05-04 requires separate authorization.
+- [x] Phase 05 P05-03: Maintainer accepted [open-source readiness evidence](docs/audits/P05_03_OPEN_SOURCE_READINESS.md); PR #22 squash-merged into `main` at `7f9a5a9ee350016bc4c707b266a8edd2f15d668b` (`CI` `46180158219` 4/4 PASS).
+- [ ] Phase 05 P05-04 [product presentation, synthetic screenshots, metadata, and P05-05 plan](docs/audits/P05_04_PRODUCT_PRESENTATION.md) (`README.md`, `SECURITY.md` with active GitHub Private Vulnerability Reporting, `.github/FUNDING.yml`, authorized GitHub description & 15 topics, `docs/BRANDING_AND_SOCIAL_PREVIEW.md`, synthetic PNGs under `docs/images/`, and [`docs/audits/P05_05_ACCESSIBILITY_PLAN.md`](docs/audits/P05_05_ACCESSIBILITY_PLAN.md)) awaits maintainer review (`docs/phase-05-product-presentation`). P05-05 remains unexecuted.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.
@@ -117,7 +118,8 @@
 | 2026-11-28 | 03 | P03-03 (`codex/phase-03-dashboard-visualization`): Authorized monitor detail with observed-check uptime, accessible latency plot and table, and bounded check and incident history | Local suite passed (`334` tests, `2,332` assertions), including `18` detail tests and `158` assertions. Responsive and keyboard smoke checks passed. [Combined request benchmark](docs/phases/PHASE_03_DASHBOARD.md#combined-detail-request-benchmark) measured 10 GET and 11 Livewire refresh statements with one aggregate per request. | In review |
 | 2026-11-28 | 05 | P05-01 (`codex/phase-05-installation-verification`, PR #20) -> `979f00acdf49e7c856e69750fa2f75a5eed4933e` (`main`) | Squash-merged PR #20 at authorized head `dee36aa83132a58ebd2582c398e886946484964a` (`46173107169` 4/4 PASS, post-merge `main` CI `46174976532` PASS) | Merged (PR #20) |
 | 2026-11-28 | 05 | P05-02 (`codex/phase-05-deployment-rehearsal`, PR #21) -> `7240503498e56790ebcad63c565fba953f5f0d73` (`main`) | Squash-merged PR #21 at `a1bffde62ece94c95384ddf8c58b7ea57ed2a4bf` (`CI` `46178226368` 4/4 PASS, `Deployment Rehearsal` `46178220115` 2/2 PASS); operator runbook ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) & [P05-02 audit](docs/audits/P05_02_DEPLOYMENT_REHEARSAL.md) landed | Merged (PR #21) |
-| 2026-11-28 | 05 | P05-03 (`docs/phase-05-open-source-readiness`): Added MIT `LICENSE`, community health files, issue/PR templates, `CHANGELOG.md`, cleaned workflow push trigger, and [P05-03 audit](docs/audits/P05_03_OPEN_SOURCE_READINESS.md) | Verified locked `composer.lock` (`79` prod / `48` dev) & `package-lock.json` (`169` entries) licenses, Markdown link integrity, YAML validity, and GitHub Private Vulnerability Reporting status (`enabled: false`) | In Review (Draft PR; Phase 05 IN PROGRESS) |
+| 2026-11-28 | 05 | P05-03 (`docs/phase-05-open-source-readiness`, PR #22) -> `7f9a5a9ee350016bc4c707b266a8edd2f15d668b` (`main`) | Squash-merged PR #22 at `e04ce1518ca6dba651c3c0851736313be5f1697a` (`CI` `46180158219` 4/4 PASS); `LICENSE`, community health files, templates, `CHANGELOG.md` & [P05-03 audit](docs/audits/P05_03_OPEN_SOURCE_READINESS.md) landed | Merged (PR #22) |
+| 2026-11-28 | 05 | P05-04 (`docs/phase-05-product-presentation`): Rewrote product `README.md`, captured synthetic Chromium screenshots (`docs/images/`), enabled GitHub Private Vulnerability Reporting (`SECURITY.md`), added `.github/FUNDING.yml`, documented branding/social-preview specs, and recorded [P05-04 audit](docs/audits/P05_04_PRODUCT_PRESENTATION.md) | Enabled PVR (`204`/`200`), verified active `@ayjed` Sponsors listing (`hasSponsorsListing: true`, HTTP `200`), captured 5 PNGs via Ubuntu CI run `46183162635`, verified Markdown/image/YAML/Composer/Pint checks | In Review (Draft PR; Phase 05 IN PROGRESS) |
 
 ## Change approval protocol
 1. Propose task with scope and acceptance criteria.

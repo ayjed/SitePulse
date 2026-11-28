@@ -1,96 +1,148 @@
 # SitePulse
 
-> A lightweight, self-hosted website uptime and response-time monitoring application built on Laravel 13.
+**Know when your websites go down.**
 
-**Status** Phase 05 — IN PROGRESS. Phase 04 has maintainer approval. The Phase 05 accessibility release gate remains open. [Phase tracker](SITEPULSE_PHASE_TRACKER.md)
+Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracking, and incident alerting built with Laravel and Livewire.
 
-## Intended outcomes
-- Monitor website availability and HTTP response time with strict SSRF defenses.
-- Record uptime and downtime history (30-day default raw retention, permanent incident logs).
-- Provide a usable, accessible status dashboard (Blade + Livewire 4 + Tailwind CSS).
-- Check TLS certificate expiry and alert by email on state transitions.
-- Offer a documented, tested installation path for compatible PHP hosting with cron support.
+[![CI](https://github.com/ayjed/SitePulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ayjed/SitePulse/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+![PHP 8.3 | 8.4](https://img.shields.io/badge/PHP-8.3%20%7C%208.4-777bb4.svg)
+![SQLite WAL & MySQL 8.0](https://img.shields.io/badge/Database-SQLite%20WAL%20%7C%20MySQL%208.0-0f172a.svg)
 
-## Approved technology stack
-- **PHP:** PHP 8.3+ (8.3 and 8.4 target runtimes; lockfile stays on Symfony 7.4 LTS for PHP 8.3+ compatibility)
-- **Framework:** Laravel 13 (`^13.0`)
-- **UI:** Server-rendered Blade + Tailwind CSS v4 (`@tailwindcss/vite`) + Livewire 4 (`^4.2`)
-- **Database:** SQLite default (WAL mode and 5000 ms busy timeout configured in `config/database.php`); MySQL 8.0 compatibility verified in CI (MariaDB and managed hosted databases remain outside verified CI evidence)
-- **Testing & Linting:** Pest 4 (`^4.0`) with PHPUnit 12 (`^12.5`) and Laravel Pint
-- **Frontend Build Toolchain:** Vite 7 (`^7.0.7`, requires Node.js `^20.19.0 || >=22.12.0` and npm)
+> [!NOTE]
+> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory Phase 05 WCAG 2.1 AA accessibility release gate remains **OPEN** ([Phase 05 release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)).
 
-## Local development setup
+![SitePulse desktop dashboard showing synthetic monitor fixture statuses and response times](docs/images/dashboard-desktop.png)
+
+*Desktop owner dashboard rendered with synthetic test-fixture data (`*.acme.example.test`) in an isolated test environment.*
+
+---
+
+## Why SitePulse
+
+Running uptime checks for your own sites and APIs should not require complex telemetry infrastructure or external SaaS subscriptions. SitePulse gives a single site owner a private monitoring workspace backed by SQLite or MySQL 8.0 and a standard one-minute cron scheduler.
+
+## Main Features
+
+- **Single-owner authenticated workspace:** Owner accounts are provisioned strictly via CLI (`php artisan sitepulse:create-owner`). Database seeding creates zero users, public registration is disabled, and `POST /login` enforces CSRF protection and a 5-attempt-per-minute IP rate limit.
+- **Configurable HTTP/HTTPS monitoring:** Supports `1`, `5`, `10`, `15`, `30`, and `60`-minute intervals, `2–15`-second timeouts, custom expected HTTP status ranges (default `200–299`), pause/resume toggles, and persistent monitor states (`Operational`, `Degraded`, `Down`, `Down · recovering`, `Paused`, `Not checked`).
+- **Observed-check uptime and latency history:** Calculates `24h`, `7d`, and `30d` observed-check uptime, renders an SVG latency trend chart paired with a collapsible HTML data table fallback, and retains `30` days of raw check rows by default (`SITEPULSE_HISTORY_RETENTION_DAYS=30`) alongside permanent incident history.
+- **Consecutive-failure incident lifecycle & outage alerts:** Suppresses single-probe flapping (`Operational` -> `Degraded` -> `Operational`), opens one active incident after two consecutive failures (`Down`), resolves on two consecutive successes, and queues outage/recovery emails when `SITEPULSE_ALERTS_ENABLED=true`.
+- **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`). Note: TLS expiration fields are tracked for alerting and are not currently displayed on the monitor detail UI page.
+- **Responsive light & dark themes:** Server-rendered Blade + Livewire 4 + Tailwind CSS v4 adapting automatically to system light and dark preferences.
+
+## Quick Start (Local Development)
 
 ### Prerequisites
-- PHP 8.3 or 8.4 with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `session`, `tokenizer`, and `xml`. Enable `pdo_sqlite` for SQLite or `pdo_mysql` for MySQL. The development test suite also needs SQLite. Check the full dependency platform requirements with Composer.
-- Composer 2.7+
-- Node.js `^20.19.0 || >=22.12.0` and npm
 
-> **Windows note:** Official `windows.php.net` PHP ZIP builds are unsigned. On Windows 11 systems enforcing Smart App Control (`VerifiedAndReputableDesktop`), loading unsigned extension DLLs (such as `php_openssl.dll` and `php_fileinfo.dll`) may be blocked in restricted or offline sandboxes. Do not disable Windows security protections; use WSL2 Ubuntu, a Linux Docker container, or a trusted code-signed runtime.
+- **PHP `8.3` or `8.4`** with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `session`, `tokenizer`, `xml` (plus `zip`), and `pdo_sqlite` (default setup and test suite) or `pdo_mysql` (MySQL setup).
+- **Composer `2.7+`** (lockfile maintains Symfony `7.4` LTS compatibility for PHP `8.3`+).
+- **Node.js `^20.19.0 || >=22.12.0` and npm** (required by locked Vite `7.x`).
 
-### Fresh SQLite installation
+> [!IMPORTANT]
+> **Windows Smart App Control note:** Official `windows.php.net` PHP ZIP builds are unsigned. On Windows 11 systems enforcing Smart App Control (`VerifiedAndReputableDesktop`), unsigned DLLs such as `php_pdo_sqlite.dll`, `php_openssl.dll`, or `php_fileinfo.dll` may be blocked (`CodeIntegrity 3033`/`3077`/`3118`). Do **not** disable Windows security protections; use WSL2 Ubuntu, a Linux Docker container, or a trusted code-signed PHP runtime.
+
+### Fresh SQLite Installation
+
+Run in a clean shell without inherited `APP_*` or `DB_*` overrides:
+
 ```bash
 git clone https://github.com/ayjed/SitePulse.git
 cd SitePulse
 composer run setup
 ```
 
-`composer run setup` installs locked PHP dependencies, initializes `.env` and its application key, creates the SQLite file, migrates the configured database, then runs `npm ci` and `npm run build`. Run it in a fresh checkout without inherited database or application-key overrides. Inspect your database target before rerunning setup in an existing checkout.
+`composer run setup` installs locked Composer dependencies, initializes `.env` and `APP_KEY` without overwriting existing keys, prepares SQLite, runs migrations, and executes `npm ci && npm run build`. Inspect any existing database configuration before re-running setup.
 
-### Fresh MySQL 8.0 installation
+### Fresh MySQL 8.0 Installation
 
-Create a dedicated empty schema and a schema-scoped account first. Copy `.env.example` to `.env` (`cp` on Unix-like shells or `Copy-Item` in PowerShell), set `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`, then run `composer run setup`. Leave `APP_KEY` empty on first setup so the installer generates it. Keep database credentials local and preserve the generated key across upgrades.
-
-### Local startup
-
-Provision the owner as shown below, then start the development server and open `http://127.0.0.1:8000/login`.
+Create a dedicated empty MySQL `8.0` schema and schema-scoped user first, copy `.env.example` to `.env`, configure `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` (leaving `APP_KEY` empty on initial setup), then run:
 
 ```bash
-php artisan serve --host=127.0.0.1
+composer run setup
 ```
 
-If setup detects a stale configuration cache, check the active environment and cache path before running `php artisan config:clear`. Rebuild assets with `npm ci && npm run build` if the Vite manifest is missing. Clear configuration before local test runs. Rebuild it after production configuration changes.
+### Owner Provisioning & Local Startup
 
-```bash
-php artisan test
-php vendor/bin/pint --test
-composer audit
-```
+Provision the single site owner cleanly (passwords require at least 12 characters with mixed case, numbers, and symbols):
 
-### Provisioning the single site owner
-Database seeding (`php artisan db:seed`) intentionally creates **zero** default or predictable user accounts. Provision the initial administrator strictly from the CLI:
 ```bash
 php artisan sitepulse:create-owner
-```
-Or supply the password via standard input without passing credentials in CLI arguments or process lists:
-```bash
+# Or provide password without CLI history exposure:
 php artisan sitepulse:create-owner --name="Site Owner" --email="owner@example.com" --password-stdin
 ```
 
-Authentication details:
-- Public self-registration is disabled. The provisioned owner can sign in, manage monitors in the dashboard and sign out through the authenticated UI.
-- Passwords require at least 12 characters with mixed case, numbers, and symbols (<= 72 bytes when using `bcrypt`, `BCRYPT_ROUNDS=12`).
-- `POST /login` enforces CSRF protection and a 5-attempt-per-minute IP rate limit (including malformed payloads), regenerates the session ID upon sign-in, and invalidates sessions / rotates CSRF tokens on sign-out.
+Start the development server and open **`http://127.0.0.1:8000/login`**:
 
-### Production configuration notes
-Before deploying to production, configure `.env` with:
-- `APP_ENV=production` and `APP_DEBUG=false`
-- `APP_URL=https://your-domain.example` over TLS/HTTPS
-- `SESSION_SECURE_COOKIE=true`
-- Point the web server at `public/`, route application requests through `public/index.php`, and limit write access to application runtime paths. Keep monitoring, alert dispatch, scheduled notifications and pruning opt-ins off until the deployment rehearsal has verified each feature.
-- External alerts require `MAIL_MAILER=smtp`, verified implicit TLS or mandatory STARTTLS, and a valid `MAIL_FROM_ADDRESS`. The effective socket inactivity timeout is 1–5 seconds, including with `MAIL_URL`. [Production mail configuration](docs/HOSTING_REQUIREMENTS.md#37-email-delivery-requirements)
+```bash
+php artisan serve --host=127.0.0.1
+php artisan schedule:run
+```
 
-See [DEPLOYMENT.md](docs/DEPLOYMENT.md) (operator runbook), [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md), and [docs/SECURITY.md](docs/SECURITY.md) for architecture and security details. Production deployments should use `composer install --no-dev --optimize-autoloader`, deploy matching `public/build/` assets, and run `php artisan config:cache`, `route:cache`, `view:cache`, and `event:cache` after configuring `.env`.
+If you see a stale configuration cache notice, inspect your active environment and run `php artisan config:clear` before testing. Automated check execution (`SITEPULSE_SCHEDULED_CHECKS_ENABLED`), alert queueing (`SITEPULSE_ALERTS_ENABLED`), scheduled notification dispatch (`SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`), and retention pruning (`SITEPULSE_PRUNE_CHECKS_ENABLED`) remain **disabled (`false`) by default** in `.env.example`.
 
-## Community, Licensing & Support
-- **License:** [MIT License](LICENSE) (`Copyright (c) 2026 Ayomiposi Akinwumi`; third-party packages carry their own upstream licenses).
-- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-- **Security Reporting:** See [SECURITY.md](SECURITY.md) (do not report vulnerabilities publicly).
-- **Support & Troubleshooting:** See [SUPPORT.md](SUPPORT.md).
-- **Changelog:** See [CHANGELOG.md](CHANGELOG.md).
+## Supported Environments
 
-## Planning & governance documents
-1. [PROJECT_RULES.md](PROJECT_RULES.md)
-2. [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md)
-3. [Phase 05 Release](docs/phases/PHASE_05_RELEASE.md) (open accessibility release gate)
-4. [AGENTS.md](AGENTS.md)
+| Environment / Component | Status | Notes |
+|---|---|---|
+| **Ubuntu Linux + PHP `8.3` / `8.4` + SQLite (WAL)** | **CI-verified** | Default storage profile with `5000 ms` busy timeout (`ci.yml` + deployment rehearsal). |
+| **Ubuntu Linux + PHP `8.3` + MySQL `8.0`** | **CI-verified** | Verified across migrations, claim locks, and full test suite (`ci.yml`, `MySQL 8.0.46`). |
+| **Chromium Desktop & Mobile UI** | **Automated CI** | Playwright + `@axe-core/playwright` regression checks pass; manual & assistive-technology `FR-7` gate remains open (`P05-05`). |
+| **MariaDB & Commercial Shared Hosting** | **Not verified** | Untested; compatible hosts must permit outbound HTTPS (`curl`), one-minute cron execution, and authenticated SMTP. |
+
+See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server extension and hosting requirements.
+
+## Additional Screenshots
+
+All screenshots below show genuine headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`), **not** live monitored websites:
+
+### Monitor Detail, Observed Uptime & Latency Trend
+![Synthetic fixture monitor detail view showing observed-check uptime cards, latency chart, and recent check history](docs/images/monitor-detail-uptime-latency.png)
+
+### Incident History & Failure Diagnostics
+![Synthetic fixture Webhook Relay monitor showing Down badge, open incident, and timeout check history](docs/images/monitor-incidents-checks.png)
+
+### Automatic Dark Theme & Mobile Card Layout
+![Synthetic fixture desktop dashboard rendered in dark color scheme](docs/images/dashboard-dark.png)
+
+![Synthetic fixture mobile dashboard rendered in stacked card layout](docs/images/dashboard-mobile.png)
+
+## Architecture Summary
+
+SitePulse executes owner management via Laravel/Livewire and background monitoring through `php artisan schedule:run`:
+
+1. **Scheduler selection & revision fencing:** Due monitors are claimed atomically (`monitors.revision`) within bounded concurrency (`1–10`, default `5`) and a monotonic run budget (`45s` soft / `50s` hard ceiling).
+2. **Hardened cURL HTTP transport & SSRF guard:** Outbound HTTP/HTTPS checks require PHP's `curl` extension (`CurlHttpTransport`), pinning vetted DNS answers (`CURLOPT_RESOLVE`), verifying connected peer IPs (`CURLINFO_PRIMARY_IP`), blocking private/reserved CIDRs and forbidden schemes/ports (`SEC-01`–`SEC-16`), isolating proxies (`CURLOPT_PROXY => ''`), capping redirects/response size (`512,000` bytes), and validating peer TLS certificates.
+3. **Synchronous DNS resolution boundary:** `NativeDnsResolver` performs synchronous OS DNS lookups (`dns_get_record`); while a single slow DNS lookup cannot be preempted mid-call, remaining run budgets are checked between boundaries and every resolved A/AAAA record is vetted before connecting.
+4. **Incident & fenced notification dispatcher:** Outage confirmation opens one unique active incident (`open_monitor_id`), and `sitepulse:dispatch-notifications` dispatches alerts via `MAIL_MAILER=smtp` with per-attempt `claim_token` / `claim_version` fencing.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md) for full threat-model and design details.
+
+## Deployment Documentation
+
+Review the full operator runbook and hosting constraints before any deployment outside local development:
+
+- **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** — Production `.env` hardening (`APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`), one-minute cron scheduling, enabling opt-in runtime flags (`SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, `SITEPULSE_PRUNE_CHECKS_ENABLED`), SQLite WAL / MySQL backups, and deployment caching (`composer install --no-dev --optimize-autoloader`, `config:cache`, `route:cache`, `view:cache`, `event:cache`).
+- **[docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md)** — Required extensions, cron scheduling, email configuration, and verified vs. unverified hosting tiers.
+
+## Security Model and Limitations
+
+- **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
+- **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
+- **Known pre-release boundaries:** Full manual and assistive-technology WCAG 2.1 AA verification ([Phase 05 accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)) remains **OPEN**, MariaDB and commercial shared hosting are unverified, and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+
+## Contributing & Governance
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development prerequisites, Pint formatting, Pest/browser tests, and PR guidelines
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards (moderation under `@ayjed`)
+- [SUPPORT.md](SUPPORT.md) — troubleshooting channels and sensitive data warnings
+- [CHANGELOG.md](CHANGELOG.md) — pre-release history
+- [PROJECT_RULES.md](PROJECT_RULES.md) · [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md) · [docs/phases/PHASE_05_RELEASE.md](docs/phases/PHASE_05_RELEASE.md)
+
+## Sponsorship
+
+SitePulse is independently maintained by Ayomiposi Akinwumi (`@ayjed`). Voluntary sponsorship is available via [GitHub Sponsors](https://github.com/sponsors/ayjed) ([`.github/FUNDING.yml`](.github/FUNDING.yml)).
+
+## License
+
+Licensed under the [MIT License](LICENSE) (`Copyright (c) 2026 Ayomiposi Akinwumi`).

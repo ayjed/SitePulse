@@ -1,315 +1,97 @@
-# P05-05 Accessibility Verification — Manual Testing Walkthrough
+# P05-05 manual accessibility walkthrough
 
-**For:** @ayjed (maintainer)
-**Release candidate:** `18185325cd7a2e7945bb43f348fcd160cdef34a1`
-**Purpose:** Satisfies accessibility release gate items 2 and 5 (ADR-0005 / `docs/phases/PHASE_05_RELEASE.md`)
-**Evidence matrix:** `docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md`
+**Status** Not run. The release gate remains open. Record the exact candidate commit before testing. [Criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md)
 
-> [!IMPORTANT]
-> This walkthrough requires you (the maintainer) to execute these steps personally. The automated agent cannot substitute human or screen-reader observations. Record your actual outcomes — do not guess or assume PASS.
+## Start the isolated fixture
 
-> [!NOTE]
-> **Environment verified (2026-11-28):** Windows 11 Pro build `26200`; PHP `8.4.28` at `C:\php84\php.exe` with `C:\php84\php.ini` and PDO `sqlite` driver; Edge `152.0.4191.53`; Narrator `10.0.26100.10075`. The local synthetic fixture runs without WSL2 or Docker.
-
----
-
-## Part A — Environment setup
-
-### A1. Start the isolated synthetic fixture (Windows)
-
-The existing Playwright fixture creates a disposable SQLite database under the Windows temporary directory, applies migrations, seeds synthetic records, generates a random one-run owner password, and binds PHP's built-in server to loopback. It uses an isolated testing environment; scheduled checks, alerts and pruning are disabled by their defaults. It does not read or modify the development database or `.env`.
-
-Open PowerShell in the repository root and run:
+Run from PowerShell in the repository root. Keep Windows security settings enabled. If SQLite is unavailable, use an approved runtime with PDO SQLite.
 
 ```powershell
-$env:Path = "C:\php84;$env:Path"
-php -v
+php --ri pdo_sqlite
 composer install --no-interaction
 npm.cmd ci
 npm.cmd run build
 
 @'
-import { startSite } from "./tests/browser/fixture.mjs";
-
+import { startSite } from './tests/browser/fixture.mjs';
 const site = await startSite(false);
-console.log(`URL: ${site.url}`);
-console.log("Owner login: owner@example.test");
-console.log(`Temporary password: ${site.password}`);
-console.log("Keep this terminal open while testing. Press Ctrl+C to stop the server and remove its temporary database.");
-
-let stopping = false;
-async function stop() {
-    if (stopping) return;
-    stopping = true;
-    await site.stop();
-    process.exit(0);
-}
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
-await new Promise(() => {});
+console.log('Open ' + site.url + '/login');
+console.log('Account: owner@example.test');
+console.log('One-run password: ' + site.password);
+console.log('Keep this terminal open. Press Ctrl+C when finished.');
+process.once('SIGINT', async () => { await site.stop(); });
+process.once('SIGTERM', async () => { await site.stop(); });
 '@ | node --input-type=module
 ```
 
-Open the printed URL in Edge. Sign in with `owner@example.test` and the random password printed in the terminal. Keep the password local; do not put it in screenshots, evidence, or the PR. The fixture uses `.example.test` targets and does not probe them.
+Open only the printed loopback URL in Edge. The fixture uses synthetic targets, its own temporary SQLite database, session files, runtime caches and storage. PHP network functions are disabled, mail uses array transport, and all operational opt-ins are off. Playwright blocks cross-origin requests. In a manual browser, leave external resource links unopened. Keep the password out of notes, screenshots and recordings. Ctrl+C stops the fixture and removes its temp data. Start again for a reset, or use `startSite(true)` for the empty dashboard.
 
-To test the empty dashboard instead, stop the first fixture and change `startSite(false)` to `startSite(true)` before starting it again. Ctrl+C runs fixture cleanup and removes its temporary database.
+## Evidence for each step
 
-### A2. Synthetic dataset specification
+Write down the step ID, WCAG criterion, commit, browser and AT versions, theme, zoom and viewport. Record the actual focus, visible message or spoken words. Use **Not run**, **Pass**, **Fail** or **N/A with reason**. For a failure, write exact actions, expected and actual behavior and a sanitized screenshot or speech transcript where useful. Link the defect to the matrix and rerun the affected criterion and adjoining flows after remediation. A visible message and an audible announcement are separate observations.
 
-The populated fixture already seeds:
+## M1 — Page and screen-reader overview
 
-| Fixture item | Detail |
-|---|---|
-| Owner account | `owner@example.test` with a random password generated for this fixture process |
-| Monitor states | `operational`, `unknown`, `pending_down`, `down`, `pending_recovery`, and `paused` |
-| Check history | 65 synthetic check results on the operational Payments monitor |
-| Incidents | 29 synthetic incidents on Payments: one open and 28 resolved |
-| Other monitors | 17 additional owner monitors (one empty-history, four non-operational states, and 12 pagination monitors), plus one monitor owned by a synthetic non-owner |
-| Empty dashboard | Use the separate `startSite(true)` fixture mode |
-| TLS-expiring monitor | Not provided by this fixture; do not treat TLS-warning UI as verified by these steps |
+**Criteria** 1.1.1, 1.3.1–1.3.3, 1.4.5, 2.4.1–2.4.6, 3.1.1–3.1.2, 3.2.3–3.2.4, 4.1.2–4.1.3.
 
----
+1. Start Narrator with **Win+Ctrl+Enter** and enable scan mode with Narrator key + Space if needed. Visit the public page, login, dashboard, monitor list, create and edit forms, detail, and empty states.
+2. Listen to the page title and use heading, landmark and link navigation. Expect a meaningful H1 and reading order, names for controls, the configured page language and quiet decorative art. Observe whether navigation stays consistent.
+3. Tab from the start of each authenticated page. Activate the skip link. Expect focus to enter main content. In the monitor table, use AT table commands rather than Tab alone. Verify the caption, column and row headers and that View/Edit/Pause/Resume speak the monitor name.
+4. Save a monitor. Record page title, heading, discovery of the confirmation and the actual spoken result. Compare this navigation with the in-place statuses in M3.
 
-## Part B — Walkthrough steps
+## M2 — Keyboard, sign-in and field errors
 
-**For each step:** Note your environment (browser version, screen reader version, OS settings), record actual observations, and mark PASS, FAIL, or PENDING (not run). Do not mark a check PASS without performing it. If FAIL, describe the exact symptom.
+**Criteria** 1.3.5, 2.1.1–2.1.2, 2.4.1, 2.4.3, 2.4.7, 2.5.3, 3.2.1, 3.3.1–3.3.3, 4.1.2.
 
----
+Use Tab, Shift+Tab, Enter, Space and arrow keys without a mouse. Sign in, test Show/Hide password, create a monitor, edit it and sign out. Expect visible focus in both themes, useful field labels and a consistent return path. Tab past and reverse out of each region. Try one wrong password, then submit `ftp://example.test/` in the monitor form to reach server validation. Expect the error summary to receive focus, the invalid field to identify its error and a usable path back to that field. Record actual focus and speech. Check username and current-password purpose in a password manager or browser inspector. Never capture a revealed password.
 
-### Step 1 — Screen reader full flow (PENDING criteria: 4.1.3, all AT)
+## M3 — History, chart and destructive actions
 
-**Requires:** Windows Narrator (built-in) OR NVDA (free install from nvaccess.org).
+**Criteria** 1.1.1, 1.3.1–1.3.3, 2.1.1–2.1.2, 2.4.3–2.4.4, 2.5.1–2.5.3, 3.2.2, 3.3.4, 4.1.2–4.1.3.
 
-**Primary:** Narrator + Edge (available)
-**Setup:** Turn on Narrator: `Win + Ctrl + Enter`
+1. Open Payments. Refresh and use Next/Previous on the overview and detail. At boundaries inspect unavailable state and retained focus. Press Enter/Space rapidly while an update runs. Expect one operation. Record actual loading, completion and error speech. Try the detail URL with `?fixture-error=1`, then Refresh history. Expect a readable error and a recovery path.
+2. Use arrows and Enter on the incident Status filter. Expect in-place updates, understandable selected state and useful focus. Compare the filter, rows and displayed UTC cutoff. Include an empty result.
+3. Open **Latency data table** with Enter. Use real screen-reader table navigation. Compare the summary and table, including zero, missing and high latency values. At narrow width, focus each scrollable table, use arrows, then Tab and Shift+Tab out.
+4. Pause and resume an expendable synthetic monitor. Open Delete Monitor, read the warning and choose **Cancel deletion**. Confirm it still exists. Repeat and explicitly confirm deletion. A single press should commit one operation. With a pointer, try press, drag away and release before confirming.
 
-**Procedure:**
+## M4 — Contrast, focus and forced colors
 
-1. With Narrator ON and Edge focused at the fixture URL followed by `/login`, listen to the page announcement.
-   - **Expected:** "Sign in — SitePulse" or similar page title announced.
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+**Criteria** 1.4.1, 1.4.3, 1.4.5, 1.4.11, 1.4.13, 2.3.1, 2.4.7.
 
-2. Navigate using Tab. Verify skip link "Skip to main content" is first announced.
-   - **Expected:** Narrator reads "Skip to main content, link"
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+Inspect every route and the empty, error and disabled states in light and dark. Measure foreground against actual background, including overlays. Record color pairs and ratios. Use 4.5:1 for normal text, 3:1 for qualifying large text and 3:1 for required visual boundaries, focus and meaningful chart marks. Check focus by keyboard. In Windows **Settings → Accessibility → Contrast themes**, try one dark and one light palette and recheck links, states, outlines, controls and charts. Restore the original setting. Hover and focus each control type and record any extra content, how it persists and how to dismiss it. Observe any flash or motion during interactions.
 
-3. Tab to email field. Verify label announced.
-   - **Expected:** "Email address, edit, [type here to search]" or equivalent
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+## M5 — Orientation
 
-4. Enter the local fixture credentials from Part A. Tab to password. Enter the password. Tab to Sign In button. Press Enter.
-   - **Expected:** Page changes, Narrator announces dashboard page or "Dashboard" in title
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+**Criteria** 1.3.4, 1.4.10, 3.3.2.
 
-5. On dashboard, Tab through monitor status cards. Verify each card's status is announced.
-   - **Expected:** The visible status text (for example, "Operational" or "Down") is announced with the associated monitor link.
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+In Edge DevTools use the device toolbar and rotate a narrow viewport from portrait to landscape. Visit each principal route, operate forms and history, and expand deletion confirmation. Expect the feature set to stay usable and the page to fit. Record both CSS sizes, the affected route and any local scrollbar. A physical-device test, if needed, uses a loopback fixture on that device.
 
-6. Navigate to Monitors list. Tab through table rows.
-   - **Expected:** Column headers announced when moving between cells
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+## M6 — Native resize and reflow
 
-7. Create a monitor: Tab to "Add monitor" link, activate, fill form by Tab. Submit.
-   - **Expected:** Success flash message announced (`role="status"`) without focus moving
-   - **Actual:** ___
-   - **Result:** PASS / FAIL — **This is criterion 4.1.3**
+**Criteria** 1.4.4 and 1.4.10.
 
-8. On monitor detail, expand latency summary with Enter. Verify table announced.
-   - **Expected:** Narrator reads table caption, then column headers
-   - **Actual:** ___
-   - **Result:** PASS / FAIL
+Use Edge's Zoom menu to test 200% on every route, completing input and detail workflows. Then start from a 1280 CSS-pixel viewport at 100% and test 400%, or record an equivalent 320 CSS-pixel layout. Expect readable text and usable controls without page-level two-dimensional scrolling. Data tables that require two dimensions may scroll within their own region. Record actual viewport dimensions and any loss of content. Test OS text scaling where relevant. Reset zoom with Ctrl+0 and restore OS settings.
 
-9. Turn off Narrator: `Win + Ctrl + Enter`
+## M7 — Text spacing
 
----
+**Criterion** 1.4.12.
 
-### Step 2 — Keyboard focus visible (PENDING criteria: 2.4.7)
+On each route, including error and expanded disclosure states, paste this test-only style into Edge DevTools Console in the fixture. Read it first. Repeat after navigation, and reload to reset.
 
-**Browser:** Edge (no screen reader)
-
-**Procedure:**
-
-1. Navigate to the printed fixture URL followed by `/login` in Edge.
-2. Press Tab repeatedly. After each Tab press, verify a visible focus ring appears on the focused element.
-   - Check: skip link, email field, password field, Sign in button
-   - **Expected:** Visible outline/ring on each focused element in both light and dark mode.
-   - **Actual observations:**
-     - Skip link: ___
-     - Email field: ___
-     - Password field: ___
-     - Sign In button: ___
-   - **Result:** PASS / FAIL
-
-3. After login, Tab through dashboard. Check all navigation links, monitor card links.
-   - **Any element missing visible focus ring:** ___
-   - **Result:** PASS / FAIL
-
-4. On monitor create form, Tab through all fields. Verify each has visible focus ring.
-   - **Result:** PASS / FAIL
-
----
-
-### Step 3 — Keyboard complete flows (PENDING: 2.4.7 confirmation, any new 2.1.1 issues)
-
-**Procedure:** Complete the following flows entirely by keyboard (no mouse):
-
-1. **Login:** Tab to email → type email → Tab to password → type password → Tab to Sign In → Enter
-   - **Result:** PASS / FAIL
-
-2. **Create monitor:** Tab to Add Monitor → Enter → fill all fields → Tab to Save → Enter
-   - **Result:** PASS / FAIL
-
-3. **Edit monitor:** From monitors list → Tab to monitor row edit link → Enter → change name → Tab to Save → Enter
-   - **Result:** PASS / FAIL
-
-4. **Delete monitor:** Detail page → Tab to Delete section summary → Enter to expand → Tab to delete button → Enter → confirm
-   - **Result:** PASS / FAIL
-
-5. **Filter incidents:** Detail page → Tab to Status filter combobox → Arrow down to select status → Enter
-   - **Result:** PASS / FAIL
-
----
-
-### Step 4 — Forced colors / High contrast (PENDING: 1.4.3 in forced-colors context)
-
-**Procedure:**
-
-1. Windows Settings → Accessibility → Contrast themes → Select "Aquatic" → Apply
-2. Navigate to the printed fixture URL followed by `/login` in Edge.
-3. Verify all text is readable, focus indicators visible, status badges distinguishable.
-   - **Login page observations:** ___
-   - **Dashboard observations:** ___
-   - **Monitors list observations:** ___
-   - **Any content invisible or unreadable:** ___
-   - **Result:** PASS / FAIL
-
-4. Switch to "Desert" contrast theme. Repeat check.
-   - **Observations:** ___
-   - **Result:** PASS / FAIL
-
-5. Turn off contrast theme: Settings → Contrast themes → None
-
----
-
-### Step 5 — Orientation (PENDING: 1.3.4)
-
-Use Edge DevTools device emulation. The fixture binds to `127.0.0.1` and is not reachable from a phone on the local network.
-
-**Procedure:**
-1. Load login page in portrait orientation. Verify content is accessible and not locked.
-   - **Result:** PASS / FAIL
-2. Rotate to landscape. Verify content reflows and remains accessible.
-   - **Result:** PASS / FAIL
-3. Load dashboard in both orientations. Verify no content is cut off.
-   - **Result:** PASS / FAIL
-
----
-
-### Step 6 — Resize text / Zoom / Reflow (PENDING: 1.4.4, 1.4.10)
-
-**Procedure:**
-
-1. In Edge, navigate to the printed fixture URL followed by `/dashboard`.
-2. Set Edge zoom to exactly 200% using the browser zoom menu (verify the displayed percentage).
-   - **Verify:** No content overlaps, no horizontal scroll at 1280px viewport, all text legible.
-   - **Observations:** ___
-   - **Result:** PASS / FAIL — criterion 1.4.4
-
-3. Set Edge zoom to exactly 400% (verify the displayed percentage).
-   - **Verify at 400% zoom + 1280px:** No horizontal scroll needed to read content (1.4.10 Reflow).
-   - **Exception:** Data tables and latency charts may require horizontal scroll — this is acceptable if the table itself is not removed or replaced.
-   - **Observations:** ___
-   - **Result:** PASS / FAIL — criterion 1.4.10
-
-4. Reset zoom: `Ctrl + 0`
-
-5. Test OS-level text scaling: Settings → Accessibility → Text size → 200% → verify in Edge.
-   - **Observations:** ___
-   - **Result:** PASS / FAIL — criterion 1.4.4
-
-6. Reset OS text size to default.
-
----
-
-### Step 7 — Text spacing (PENDING: 1.4.12)
-
-**Procedure:**
-
-1. Create a bookmarklet in Edge. Right-click bookmark bar → Add page → Paste this URL:
-
-```
-javascript:(function(){var s=document.createElement('style');s.textContent='*{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}p{margin-bottom:2em!important}';document.head.appendChild(s)})();
+```js
+const sitepulseSpacing = document.createElement('style');
+sitepulseSpacing.textContent = '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }';
+document.head.appendChild(sitepulseSpacing);
 ```
 
-2. Navigate to the printed fixture URL followed by `/monitors`. Click the bookmarklet.
-   - **Verify:** No text is clipped, no content overlaps, no functionality lost.
-   - **Specific checks:**
-     - Navigation bar: ___
-     - Monitor table rows: ___
-     - Form fields (create page): ___
-     - Detail page status badges: ___
-   - **Any content clipped or overlapping:** ___
-   - **Result:** PASS / FAIL — criterion 1.4.12
+Check overlap, clipping, reading order and operability at normal and narrow layout. Record the affected element and viewport if any function or text is lost.
 
-3. Reload page to remove injection.
+## M8 — Idle session and recovery
 
----
+**Criteria** 2.2.1, 2.4.2, 3.1.1, 3.3.1 and 4.1.3.
 
-### Step 8 — Recheck content on hover/focus (1.4.13: source-audited NOT APPLICABLE)
+Start editing a synthetic monitor, then wait idle until expiry or review the isolated browser test that ages fixture session files by 121 minutes. Try to save. Record the error, title, focus, speech and whether unsaved input survives reauthentication. The current default has no adjustment or extension UI, and the engineering test reproduces a rejected save with unsaved changes lost. Keep 2.2.1 open until a secure remediation is approved and verified. After a fix, test the chosen timing mechanism with real AT and test behavior after actual expiry.
 
-The source review found no tooltip or other additional content displayed on hover or focus, so criterion 1.4.13 is recorded as NOT APPLICABLE. If you observe such content during the other steps, pause and record it; otherwise no hover/focus test is required for this criterion.
+## M9 — Applicability and final evidence
 
-**If additional content is observed:** record its trigger, whether it can be dismissed, whether it persists while hovered, and whether it obscures other content. Update the evidence matrix before assigning a disposition.
-
----
-
-## Part C — Evidence recording template
-
-For each step above, capture:
-
-```
-Step: [1–8]
-Date: YYYY-MM-DD
-Tester: @ayjed
-OS: Windows 11 Pro build 26200
-Browser: Microsoft Edge 152.0.4191.53
-Screen reader (if used): Windows Narrator 10.0.26100.10075
-SitePulse commit: 18185325cd7a2e7945bb43f348fcd160cdef34a1
-
-Observations:
-[Exact observations — not interpretations]
-
-Result: PENDING (not run) / PASS / FAIL / N/A
-Criterion: [WCAG ID]
-Evidence file (optional screenshot path): [path or N/A]
-```
-
----
-
-## Part D — What to do with failures
-
-If any step produces a **FAIL**:
-
-1. Note the exact symptom and the WCAG criterion.
-2. File an issue on the branch `audit/phase-05-accessibility-verification` by creating a file `docs/audits/P05_05_DEFECT_{criterion}.md` with symptom, reproduction steps, and expected behavior.
-3. Notify the agent to implement a targeted fix within the approved UI scope.
-4. Re-execute the failed step after the fix is deployed and confirmed in a new CI run.
-
----
-
-## Part E — Gate closure
-
-When the required manual checks in Steps 1–7 are complete with recorded outcomes (and Step 8 remains NOT APPLICABLE unless new hover/focus content is found):
-
-1. If all results are PASS or PENDING criteria are confirmed PASS: notify the agent to update `docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md` with your recorded outcomes and disposition updates.
-2. The agent will commit the evidence and update `PHASE_05_RELEASE.md` gate item 2 to CLOSED.
-3. You explicitly state "@ayjed approves closure of the P05-05 accessibility release gate on commit 18185325cd7a2e7945bb43f348fcd160cdef34a1" (or the latest candidate commit if fixes were applied).
-4. The agent records this in `SITEPULSE_PHASE_TRACKER.md` and the gate closes.
-
-**The gate remains OPEN and blocks public release until step 3 above is performed.**
+Walk all 50 criteria against the pinned candidate. Recheck absent media, automatic updates, keyboard shortcuts, motion, gestures, hover/focus content and foreign-language passages. Verify each N/A reason and each open manual observation. Record the browsers and AT combinations and why they cover the intended scope. Retest failures, then request explicit maintainer approval on that commit. [Mandatory release gate](../phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)

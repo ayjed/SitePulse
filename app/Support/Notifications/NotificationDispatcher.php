@@ -2,20 +2,23 @@
 
 namespace App\Support\Notifications;
 
+use App\Enums\IncidentNotificationType;
 use App\Enums\NotificationDeliveryStatus;
 use App\Mail\SitePulseAlertMail;
 use App\Models\IncidentNotification;
 use App\Models\Monitor;
 use App\Models\User;
-use App\Support\Monitoring\CheckBatchPersister;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use InvalidArgumentException;
+use RuntimeException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
 use Throwable;
 
 /**
@@ -25,18 +28,24 @@ use Throwable;
  * - Each claim atomically assigns a fresh cryptographic `claim_token` and increments fencing `claim_version`.
  * - Every post-claim completion or failure update checks `(id, delivery_status='sending', claim_token, claim_version)`
  *   so an expired stale worker can never overwrite a newer worker's terminal or active state.
- * - Pre-claim monotonic `hrtime(true)` deadline checks bound work per run; however, synchronous PHP mail/SMTP
- *   calls cannot be forcibly preempted mid-socket write and rely on the <= 5s transport timeout (`config/mail.php`).
- * - Crashes after remote SMTP acceptance and before fenced DB acknowledgement recover via `claim_timeout_seconds`,
- *   providing durable at-least-once delivery semantics rather than guaranteed exactly-once SMTP transmission.
- * - Stale `SENDING` rows whose `attempts` have already reached `notification_max_attempts` are reconciled atomically
- *   with claim-version fencing into terminal `FAILED` without sending another email or claiming definitive non-delivery.
+ * - Monotonic deadlines bound claims. The SMTP socket inactivity timeout cannot bound or cancel an entire send.
+ * - A stale claim after SMTP acceptance can be retried. External acceptance can occur more than once.
  */
 final class NotificationDispatcher
 {
     public const EXECUTION_LOCK_KEY = 'sitepulse:dispatch-notifications:execution';
 
     public const STALE_EXHAUSTED_ERROR_MESSAGE = 'Final delivery attempt timed out during dispatch (at-least-once crash window: SMTP acceptance could not be confirmed).';
+
+    public const SMTP_UNCONFIRMED = 'SMTP acceptance could not be confirmed.';
+
+    public const SMTP_TEMPORARY_REJECTION = 'SMTP reported a temporary rejection.';
+
+    public const SMTP_PERMANENT_REJECTION = 'SMTP reported a permanent rejection.';
+
+    public const TLS_WARNING_SUPPRESSED = 'TLS warning suppressed because the queued certificate or recipient is no longer current.';
+
+    private const RECIPIENT_UNAVAILABLE = 'No eligible site owner recipient is available.';
 
     /** @var Closure(): int */
     private readonly Closure $monotonicClockNs;
@@ -54,6 +63,7 @@ final class NotificationDispatcher
      *
      * @return array{
      *     alertsEnabled: bool,
+     *     smtpConfigured: bool,
      *     lockAcquired: bool,
      *     claimed: int,
      *     sent: int,
@@ -76,9 +86,12 @@ final class NotificationDispatcher
             throw new InvalidArgumentException('Notification dispatch deadline must be positive.');
         }
 
-        if (filter_var(config('sitepulse.alerts_enabled', false), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== true) {
+        $alertsEnabled = filter_var(config('sitepulse.alerts_enabled', false), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) === true;
+        $smtpConfigured = $alertsEnabled && $this->smtpConfigured();
+        if (! $smtpConfigured) {
             return [
-                'alertsEnabled' => false,
+                'alertsEnabled' => $alertsEnabled,
+                'smtpConfigured' => false,
                 'lockAcquired' => true,
                 'claimed' => 0,
                 'sent' => 0,
@@ -113,6 +126,7 @@ final class NotificationDispatcher
 
             return [
                 'alertsEnabled' => true,
+                'smtpConfigured' => true,
                 'lockAcquired' => false,
                 'claimed' => 0,
                 'sent' => 0,
@@ -124,9 +138,9 @@ final class NotificationDispatcher
             ];
         }
 
-        $maxAttempts = max(1, (int) config('sitepulse.notification_max_attempts', 3));
-        $claimTimeoutSeconds = max(15, (int) config('sitepulse.notification_claim_timeout_seconds', 60));
-        $baseBackoffSeconds = max(5, (int) config('sitepulse.notification_retry_backoff_seconds', 60));
+        $maxAttempts = max(1, min(10, (int) config('sitepulse.notification_max_attempts', 3)));
+        $claimTimeoutSeconds = max(15, min(3600, (int) config('sitepulse.notification_claim_timeout_seconds', 60)));
+        $baseBackoffSeconds = max(5, min(3600, (int) config('sitepulse.notification_retry_backoff_seconds', 60)));
 
         $claimedCount = 0;
         $sentCount = 0;
@@ -211,26 +225,15 @@ final class NotificationDispatcher
 
                 $monitor = $notification->monitor;
                 $owner = $monitor?->user;
+                $recipientEmail = trim((string) $owner?->email);
 
-                if (! $monitor instanceof Monitor || ! $owner instanceof User || ! $owner->isOwner() || trim((string) $owner->email) === '') {
-                    $fenced = ! $this->markPermanentFailure(
-                        notification: $notification,
-                        claimToken: $claimToken,
-                        claimVersion: $ownedClaimVersion,
-                        message: 'No verified site owner recipient is available.',
-                    );
-
-                    if ($fenced) {
-                        $fencedCount++;
-                    } else {
-                        $failedCount++;
-                    }
-
-                    continue;
-                }
-
-                // Always resolve target recipient server-side from the verified single owner account.
-                $recipientEmail = trim((string) $owner->email);
+                $failure = match (true) {
+                    ! $monitor instanceof Monitor, ! $owner instanceof User, ! $owner->isOwner(),
+                    ! filter_var($recipientEmail, FILTER_VALIDATE_EMAIL) => self::RECIPIENT_UNAVAILABLE,
+                    $notification->type === IncidentNotificationType::TLS_WARNING
+                        && ! $this->isCurrentTlsWarning($notification, $monitor, $recipientEmail) => self::TLS_WARNING_SUPPRESSED,
+                    default => null,
+                };
                 $occurredAt = $notification->created_at !== null
                     ? CarbonImmutable::instance($notification->created_at)->utc()
                     : $claimTimestamp;
@@ -240,22 +243,84 @@ final class NotificationDispatcher
                 $summary = $notification->error_summary ?? $notification->incident?->root_cause;
                 $durationSeconds = $notification->duration_seconds ?? $notification->incident?->duration_seconds;
 
-                $mailable = new SitePulseAlertMail(
-                    alertType: $notification->type,
-                    monitorName: (string) $monitor->name,
-                    monitorUrl: (string) $monitor->url,
-                    occurredAt: $occurredAt,
-                    summary: $summary,
-                    durationSeconds: $durationSeconds,
-                    tlsExpiresAt: $tlsExpiresAt,
-                );
+                if ($failure === null) {
+                    $mailable = new SitePulseAlertMail(
+                        alertType: $notification->type,
+                        monitorName: (string) $monitor->name,
+                        monitorUrl: (string) $monitor->url,
+                        occurredAt: $occurredAt,
+                        summary: $summary,
+                        durationSeconds: $durationSeconds,
+                        tlsExpiresAt: $tlsExpiresAt,
+                    );
 
+                    if (! $this->ownedClaim($notificationId, $claimToken, $ownedClaimVersion)->exists()) {
+                        $fencedCount++;
+
+                        continue;
+                    }
+
+                    // SMTP runs outside row locks. A claim or monitor update after these reads cannot cancel it.
+                    try {
+                        if (! Mail::to($recipientEmail)->send($mailable) instanceof SentMessage) {
+                            $failure = self::SMTP_UNCONFIRMED;
+                        }
+                    } catch (Throwable $exception) {
+                        $replyCode = $exception instanceof UnexpectedResponseException ? $exception->getCode() : 0;
+                        $failure = match (true) {
+                            $replyCode >= 500 && $replyCode <= 599 => self::SMTP_PERMANENT_REJECTION,
+                            $replyCode >= 400 && $replyCode <= 499 => self::SMTP_TEMPORARY_REJECTION,
+                            default => self::SMTP_UNCONFIRMED,
+                        };
+                    }
+                }
+
+                // Keep acknowledgement persistence outside the transport catch. A DB exception leaves
+                // the fenced claim for stale reconciliation with external acceptance still uncertain.
+                if ($failure !== null) {
+                    $attemptNumber = max(1, (int) $notification->attempts);
+                    $retry = in_array($failure, [self::SMTP_TEMPORARY_REJECTION, self::SMTP_UNCONFIRMED], true)
+                        && $attemptNumber < $maxAttempts;
+                    $failedAt = CarbonImmutable::instance(now('UTC'))->utc();
+                    $nextAttemptAtFormatted = $retry
+                        ? $failedAt->addSeconds($baseBackoffSeconds * (2 ** ($attemptNumber - 1)))->format('Y-m-d H:i:s')
+                        : null;
+
+                    $updated = $this->fencedUpdate($notificationId, $claimToken, $ownedClaimVersion, [
+                        'delivery_status' => NotificationDeliveryStatus::FAILED->value,
+                        'claimed_at' => null,
+                        'claim_token' => null,
+                        'next_attempt_at' => $nextAttemptAtFormatted,
+                        'sent_at' => null,
+                        'is_success' => false,
+                        'error_message' => $failure,
+                        'updated_at' => $failedAt->format('Y-m-d H:i:s'),
+                    ]);
+
+                    if ($updated === 1) {
+                        Log::warning('SitePulse alert notification delivery failed.', [
+                            'notification_id' => $notificationId,
+                            'monitor_id' => $notification->monitor_id,
+                            'type' => $notification->type->value,
+                            'attempts' => $attemptNumber,
+                            'max_attempts' => $maxAttempts,
+                            'error' => $failure,
+                        ]);
+
+                        $failedCount++;
+                    } else {
+                        $fencedCount++;
+                        Log::warning('SitePulse stale notification worker lost claim ownership on failure update.', [
+                            'notification_id' => $notificationId,
+                            'claim_version' => $ownedClaimVersion,
+                        ]);
+                    }
+
+                    continue;
+                }
+
+                $sentAtFormatted = CarbonImmutable::instance(now('UTC'))->utc()->format('Y-m-d H:i:s');
                 try {
-                    // External mail transport executes strictly outside DB transactions and row locks.
-                    Mail::to($recipientEmail)->send($mailable);
-
-                    $sentAtFormatted = CarbonImmutable::instance(now('UTC'))->utc()->format('Y-m-d H:i:s');
-
                     $updated = $this->fencedUpdate($notificationId, $claimToken, $ownedClaimVersion, [
                         'recipient' => $recipientEmail,
                         'delivery_status' => NotificationDeliveryStatus::SENT->value,
@@ -267,54 +332,19 @@ final class NotificationDispatcher
                         'error_message' => null,
                         'updated_at' => $sentAtFormatted,
                     ]);
+                } catch (Throwable) {
+                    // Query exceptions can contain interpolated SQL, including the recipient.
+                    throw new RuntimeException('SMTP accepted the notification but the acknowledgement write failed.');
+                }
 
-                    if ($updated === 1) {
-                        $sentCount++;
-                    } else {
-                        $fencedCount++;
-                        Log::warning('SitePulse stale notification worker lost claim ownership on delivery completion.', [
-                            'notification_id' => $notificationId,
-                            'claim_version' => $ownedClaimVersion,
-                        ]);
-                    }
-                } catch (Throwable $exception) {
-                    $attemptNumber = max(1, (int) $notification->attempts);
-                    $backoffSeconds = $baseBackoffSeconds * (2 ** max(0, $attemptNumber - 1));
-                    $failedAt = CarbonImmutable::instance(now('UTC'))->utc();
-                    $nextAttemptAtFormatted = $attemptNumber < $maxAttempts
-                        ? $failedAt->addSeconds($backoffSeconds)->format('Y-m-d H:i:s')
-                        : null;
-                    $sanitizedError = CheckBatchPersister::sanitizeErrorMessage($exception->getMessage());
-
-                    $updated = $this->fencedUpdate($notificationId, $claimToken, $ownedClaimVersion, [
-                        'delivery_status' => NotificationDeliveryStatus::FAILED->value,
-                        'claimed_at' => null,
-                        'claim_token' => null,
-                        'next_attempt_at' => $nextAttemptAtFormatted,
-                        'sent_at' => null,
-                        'is_success' => false,
-                        'error_message' => $sanitizedError,
-                        'updated_at' => $failedAt->format('Y-m-d H:i:s'),
+                if ($updated === 1) {
+                    $sentCount++;
+                } else {
+                    $fencedCount++;
+                    Log::warning('SitePulse stale notification worker lost claim ownership on delivery completion.', [
+                        'notification_id' => $notificationId,
+                        'claim_version' => $ownedClaimVersion,
                     ]);
-
-                    if ($updated === 1) {
-                        Log::warning('SitePulse alert notification delivery failed.', [
-                            'notification_id' => $notificationId,
-                            'monitor_id' => $notification->monitor_id,
-                            'type' => $notification->type->value,
-                            'attempts' => $attemptNumber,
-                            'max_attempts' => $maxAttempts,
-                            'error' => $sanitizedError,
-                        ]);
-
-                        $failedCount++;
-                    } else {
-                        $fencedCount++;
-                        Log::warning('SitePulse stale notification worker lost claim ownership on failure update.', [
-                            'notification_id' => $notificationId,
-                            'claim_version' => $ownedClaimVersion,
-                        ]);
-                    }
                 }
             }
 
@@ -336,6 +366,7 @@ final class NotificationDispatcher
 
             return [
                 'alertsEnabled' => true,
+                'smtpConfigured' => true,
                 'lockAcquired' => true,
                 'claimed' => $claimedCount,
                 'sent' => $sentCount,
@@ -375,10 +406,7 @@ final class NotificationDispatcher
                         });
                 })->orWhere(function (Builder $failed) use ($nowFormatted): void {
                     $failed->where('delivery_status', NotificationDeliveryStatus::FAILED->value)
-                        ->where(function (Builder $due) use ($nowFormatted): void {
-                            $due->whereNull('next_attempt_at')
-                                ->orWhere('next_attempt_at', '<=', $nowFormatted);
-                        });
+                        ->where('next_attempt_at', '<=', $nowFormatted);
                 })->orWhere(function (Builder $staleSending) use ($staleClaimCutoffFormatted): void {
                     $staleSending->where('delivery_status', NotificationDeliveryStatus::SENDING->value)
                         ->whereNotNull('claimed_at')
@@ -387,28 +415,35 @@ final class NotificationDispatcher
             });
     }
 
-    private function markPermanentFailure(
-        IncidentNotification $notification,
-        string $claimToken,
-        int $claimVersion,
-        string $message,
-    ): bool {
-        $maxAttempts = max(1, (int) config('sitepulse.notification_max_attempts', 3));
-        $nowFormatted = CarbonImmutable::instance(now('UTC'))->utc()->format('Y-m-d H:i:s');
+    private function smtpConfigured(): bool
+    {
+        try {
+            if (app(BoundedSmtpMailManager::class)->supportsAlerts()) {
+                return true;
+            }
+        } catch (Throwable) {
+            // Configuration exceptions can include a raw DSN, user or password.
+        }
 
-        $updated = $this->fencedUpdate((int) $notification->getKey(), $claimToken, $claimVersion, [
-            'delivery_status' => NotificationDeliveryStatus::FAILED->value,
-            'attempts' => max((int) $notification->attempts, $maxAttempts),
-            'claimed_at' => null,
-            'claim_token' => null,
-            'next_attempt_at' => null,
-            'sent_at' => null,
-            'is_success' => false,
-            'error_message' => CheckBatchPersister::sanitizeErrorMessage($message),
-            'updated_at' => $nowFormatted,
-        ]);
+        Log::warning('SitePulse notification dispatch skipped: valid SMTP configuration is required.');
 
-        return $updated === 1;
+        return false;
+    }
+
+    private function isCurrentTlsWarning(IncidentNotification $notification, Monitor $monitor, string $recipient): bool
+    {
+        $expiry = $notification->tls_expires_at?->getTimestamp();
+        $cycle = max(1, (int) $monitor->tls_warning_cycle);
+        $days = max(1, (int) config('sitepulse.tls_expiry_warning_days', 14));
+
+        return $expiry !== null
+            && ! $monitor->isPaused()
+            && parse_url($monitor->url, PHP_URL_SCHEME) === 'https'
+            && $recipient === $notification->recipient
+            && $monitor->tls_warning_expires_at?->getTimestamp() === $expiry
+            && $monitor->tls_expires_at?->getTimestamp() === $expiry
+            && $notification->event_key === "monitor:{$monitor->getKey()}:tls:c{$cycle}:{$expiry}"
+            && $expiry <= now('UTC')->startOfSecond()->addDays($days)->getTimestamp();
     }
 
     /**
@@ -418,12 +453,17 @@ final class NotificationDispatcher
      */
     private function fencedUpdate(int $notificationId, string $claimToken, int $claimVersion, array $attributes): int
     {
+        return $this->ownedClaim($notificationId, $claimToken, $claimVersion)->update($attributes);
+    }
+
+    /** @return Builder<IncidentNotification> */
+    private function ownedClaim(int $notificationId, string $claimToken, int $claimVersion): Builder
+    {
         return IncidentNotification::query()
             ->whereKey($notificationId)
             ->where('delivery_status', NotificationDeliveryStatus::SENDING->value)
             ->where('claim_token', $claimToken)
-            ->where('claim_version', $claimVersion)
-            ->update($attributes);
+            ->where('claim_version', $claimVersion);
     }
 
     /**
@@ -453,7 +493,6 @@ final class NotificationDispatcher
         $reconciled = 0;
         $fenced = 0;
         $deadlineReached = false;
-        $sanitizedMessage = CheckBatchPersister::sanitizeErrorMessage(self::STALE_EXHAUSTED_ERROR_MESSAGE);
 
         foreach ($candidates as $candidate) {
             if ($this->nowNs() >= $deadlineNs) {
@@ -488,7 +527,7 @@ final class NotificationDispatcher
                 'next_attempt_at' => null,
                 'sent_at' => null,
                 'is_success' => false,
-                'error_message' => $sanitizedMessage,
+                'error_message' => self::STALE_EXHAUSTED_ERROR_MESSAGE,
                 'updated_at' => $nowFormatted,
             ]);
 

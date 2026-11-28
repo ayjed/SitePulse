@@ -27,8 +27,13 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
+use Tests\Support\AcknowledgedMailFake;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+});
 
 function bindFakeSequenceHttpClient(array $outcomesByUrl): SafeHttpClient
 {
@@ -96,7 +101,7 @@ test('STATE-01: flapping check (operational -> fail -> success) creates zero inc
         'sitepulse.alerts_enabled' => true,
         'sitepulse.scheduled_checks_enabled' => true,
     ]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
     $monitor = Monitor::factory()->for($owner)->operational()->create([
@@ -140,7 +145,7 @@ test('STATE-01: flapping check (operational -> fail -> success) creates zero inc
 
 test('STATE-02, STATE-03, STATE-04: confirms outage at N=2, deduplicates prolonged/flapping failures, and resolves at M=2 with accurate duration', function () {
     config(['sitepulse.alerts_enabled' => true]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
     $monitor = Monitor::factory()->for($owner)->operational()->create([
@@ -378,7 +383,7 @@ test('notification dispatcher isolates SMTP failures, sanitizes error logs, enfo
             ->and($notification->next_attempt_at?->utc()->format('Y-m-d H:i:s'))->toBe('2026-11-28 10:01:00')
             ->and($notification->error_message)->not->toContain('supersecret')
             ->and($notification->error_message)->not->toContain('topsecret')
-            ->and($notification->error_message)->toContain('[REDACTED]');
+            ->and($notification->error_message)->toBe(NotificationDispatcher::SMTP_UNCONFIRMED);
 
         // Immediate pass before 60s backoff expires must NOT retry.
         Carbon::setTestNow('2026-11-28 10:00:30');
@@ -401,7 +406,7 @@ test('notification dispatcher isolates SMTP failures, sanitizes error logs, enfo
         Carbon::setTestNow('2026-11-28 10:02:10');
         $this->app->forgetInstance('mail.manager');
         Mail::clearResolvedInstances();
-        Mail::fake();
+        AcknowledgedMailFake::install();
 
         $recoveredPass = app(NotificationDispatcher::class)->dispatchPending();
         $notification->refresh();
@@ -428,7 +433,7 @@ test('notification dispatcher isolates SMTP failures, sanitizes error logs, enfo
 
 test('pausing, changing URL, or deleting a monitor handles open incidents cleanly without false recovery emails', function () {
     config(['sitepulse.alerts_enabled' => true]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $owner = User::factory()->owner()->create();
 
@@ -503,7 +508,7 @@ test('pausing, changing URL, or deleting a monitor handles open incidents cleanl
 
 test('stale check results cannot open incidents or trigger alerts', function () {
     config(['sitepulse.alerts_enabled' => true]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $owner = User::factory()->owner()->create();
     $monitor = Monitor::factory()->for($owner)->create([
@@ -545,7 +550,7 @@ test('TLS 14-day warnings trigger independently, deduplicate until renewal, rear
         'sitepulse.alerts_enabled' => true,
         'sitepulse.tls_expiry_warning_days' => 14,
     ]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
     $monitor = Monitor::factory()->for($owner)->operational()->create([
@@ -685,7 +690,7 @@ test('alerts stay disabled by default on schedule:run and alert rendering escape
     expect(config('sitepulse.alerts_enabled'))->toBeFalse()
         ->and(config('mail.mailers.smtp.timeout'))->toBeLessThanOrEqual(5);
 
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     // 2. With alerts_enabled = false, outages/warnings record in outbox but ZERO emails are sent by dispatcher or schedule:run
     $owner = User::factory()->owner()->create(['email' => 'verified-owner@example.test']);

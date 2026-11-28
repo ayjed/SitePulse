@@ -563,8 +563,8 @@ jobs:
                   "SITEPULSE_PRUNE_CHECKS_ENABLED": "false",
               })
               run(["php", "artisan", "config:cache"], stage_dir)
-              after_prune = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['checks' => App\\Models\\CheckResult::count(), 'incidents' => App\\Models\\Incident::count(), 'notifications' => App\\Models\\IncidentNotification::count()]);"], stage_dir).stdout.strip().splitlines()[-1])
-              assert after_prune["checks"] == 3 and after_prune["incidents"] == 1 and after_prune["notifications"] == 1
+              after_prune = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['checks' => App\\Models\\CheckResult::count(), 'aged_remaining' => App\\Models\\CheckResult::where('checked_at', '<', now('UTC')->subDays(31))->count(), 'incidents' => App\\Models\\Incident::count(), 'notifications' => App\\Models\\IncidentNotification::count()]);"], stage_dir).stdout.strip().splitlines()[-1])
+              assert after_prune["aged_remaining"] == 0 and after_prune["checks"] >= 3 and after_prune["incidents"] == 1 and after_prune["notifications"] == 1, f"Unexpected after_prune counts: {after_prune}"
 
               report["stage_d_ops"] = {
                   "cli_check_monitors": chk_cli,

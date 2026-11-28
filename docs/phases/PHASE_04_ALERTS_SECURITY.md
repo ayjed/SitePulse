@@ -1,6 +1,6 @@
 # Phase 04 — Alerts, TLS, and Hardening
 
-**Status** IN REVIEW. [Final acceptance evidence](../audits/PHASE_04_FINAL_ACCEPTANCE.md) awaits maintainer approval.
+**Status** APPROVED by @ayjed on 2026-11-28, effective at the verified squash merge of PR #19 at `105f94f04a58592af97bd6203b2aad12432c130a`. [Final acceptance evidence](../audits/PHASE_04_FINAL_ACCEPTANCE.md)
 
 ## Proposed execution sequence
 
@@ -26,6 +26,6 @@ PR #18 closed P04-03 at `9c2dadeb4c7bbe1d9e6b5f60e29ddb4e5a89fe1d`. The maintain
 - [x] Verify durable event uniqueness, bounded SMTP attempts, authenticated SMTP and stale-warning suppression under the maintainer-approved amendment to ADR-0004.
 - [x] HTTPS expiry cases verified.
 - [x] Security test plan passes on the reviewed candidate.
-- [ ] Maintainer approves evidence.
+- [x] Maintainer approved the final evidence and recorded residual limitations.
 
-Phase 05 starts only after Phase 04 acceptance and separate authorization. The accessibility gate remains open under ADR-0005.
+The maintainer authorized P05-01 separately. The accessibility gate remains open under ADR-0005.

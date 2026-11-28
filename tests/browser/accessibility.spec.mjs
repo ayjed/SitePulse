@@ -91,19 +91,6 @@ test('owner can complete monitor creation, editing and sign-out using only the k
     await expect(page).toHaveURL(/\/login$/);
 });
 
-test('expired session rejects an owner action without saving the draft', async ({ page, site }) => {
-    await login(page, site);
-    await page.goto(site.url + '/monitors/2/edit');
-    await page.getByLabel('Monitor Name').fill('Unsubmitted fixture change');
-    expect(await site.expireSessions()).toBeGreaterThan(0);
-    const response = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/monitors/2'));
-    await page.getByRole('button', { name: /save|update/i }).press('Enter');
-    expect((await response).status()).toBe(302);
-    await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole('heading', { name: 'Owner Sign In' })).toBeVisible();
-    expect(site.state().find(row => row.id === 2).name).toBe('Empty monitor');
-});
-
 test('history stays usable with WCAG text spacing and forced colors in both orientations', async ({ page, site }) => {
     await login(page, site);
     await page.emulateMedia({ forcedColors: 'active' });

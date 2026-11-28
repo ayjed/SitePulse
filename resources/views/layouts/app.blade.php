@@ -12,8 +12,18 @@
         @endif
     </head>
     <body class="min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
-        <a href="#main-content" class="skip-link font-medium">Skip to main content</a>
-
-        @yield('body')
+        @if (request()->routeIs('dashboard', 'monitors.*'))
+            @include('partials.owner-session-warning')
+            <div id="owner-session-content">
+                <a href="#main-content" class="skip-link font-medium">Skip to main content</a>
+                @yield('body')
+            </div>
+        @else
+            @if (request()->routeIs('login') && session('owner_session_ended'))
+                <span hidden data-owner-session-ended="{{ route('owner-session.status', absolute: false) }}"></span>
+            @endif
+            <a href="#main-content" class="skip-link font-medium">Skip to main content</a>
+            @yield('body')
+        @endif
     </body>
 </html>

@@ -1,4 +1,5 @@
 import './bootstrap';
+import './owner-session';
 
 document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     const targetId = button.getAttribute('data-password-toggle');

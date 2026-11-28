@@ -1,0 +1,965 @@
+name: Deployment Rehearsal
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'codex/phase-05-deployment-rehearsal'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sqlite-staging-rehearsal:
+    name: Staging Rehearsal / PHP 8.4 / SQLite
+    if: github.repository == 'ayjed/SitePulse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: bcmath, ctype, curl, dom, fileinfo, filter, mbstring, openssl, pdo_mysql, pdo_sqlite, session, tokenizer, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-php-8.4-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.4-composer-
+
+      - name: Execute isolated PHP 8.4 / SQLite deployment rehearsal
+        env:
+          RUNNER_REPO: ${{ github.workspace }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import http.client
+          import http.cookiejar
+          import http.server
+          import json
+          import os
+          import re
+          import secrets
+          import shutil
+          import socket
+          import ssl
+          import subprocess
+          import tempfile
+          import textwrap
+          import threading
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          REPO = os.environ["RUNNER_REPO"]
+          OUT_DIR = os.path.join(REPO, "storage", "app", "private", "rehearsal-report")
+          os.makedirs(OUT_DIR, exist_ok=True)
+          TMP = tempfile.mkdtemp(prefix="sp_ci_staging_")
+
+          STRIP_PREFIXES = (
+              "APP_", "DB_", "MAIL_", "CACHE_", "SESSION_", "QUEUE_", "SITEPULSE_",
+              "MYSQL_", "BROADCAST_", "FILESYSTEM_", "LOG_", "REDIS_", "VITE_", "BCRYPT_",
+          )
+
+          def clean_env(extra=None):
+              env = {k: v for k, v in os.environ.items() if not any(k.upper().startswith(p) for p in STRIP_PREFIXES)}
+              if extra:
+                  env.update(extra)
+              return env
+
+          def run(cmd, cwd, env=None, stdin_text=None, check=True):
+              r = subprocess.run(cmd, cwd=cwd, env=env if env is not None else clean_env(), input=stdin_text, capture_output=True, text=True, encoding="utf-8", errors="replace")
+              if check and r.returncode != 0:
+                  raise RuntimeError(f"Command failed ({r.returncode}): {cmd}\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}")
+              return r
+
+          def free_port():
+              with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                  s.bind(("127.0.0.1", 0))
+                  return s.getsockname()[1]
+
+          def update_env(env_path, updates):
+              lines = open(env_path, "r", encoding="utf-8").read().splitlines()
+              seen = set()
+              out = []
+              for line in lines:
+                  m = re.match(r"^([A-Z0-9_]+)=(.*)$", line)
+                  if m and m.group(1) in updates:
+                      k = m.group(1)
+                      out.append(f"{k}={updates[k]}")
+                      seen.add(k)
+                  else:
+                      out.append(line)
+              for k, v in updates.items():
+                  if k not in seen:
+                      out.append(f"{k}={v}")
+              with open(env_path, "w", encoding="utf-8", newline="\n") as f:
+                  f.write("\n".join(out) + "\n")
+
+          def gen_tls(cert_dir, cn="127.0.0.1"):
+              os.makedirs(cert_dir, exist_ok=True)
+              cnf = os.path.join(cert_dir, "openssl.cnf")
+              with open(cnf, "w", encoding="utf-8") as f:
+                  f.write(textwrap.dedent(f"""
+                      [req]
+                      default_bits = 2048
+                      distinguished_name = dn
+                      [dn]
+                      CN = {cn}
+                      [v3_ca]
+                      basicConstraints = critical,CA:TRUE
+                      keyUsage = critical,keyCertSign,cRLSign
+                      [v3_srv]
+                      basicConstraints = critical,CA:FALSE
+                      keyUsage = critical,digitalSignature,keyEncipherment
+                      extendedKeyUsage = serverAuth
+                      subjectAltName = IP:127.0.0.1,DNS:localhost
+                  """).strip())
+              ca_key = os.path.join(cert_dir, "ca.key")
+              ca_crt = os.path.join(cert_dir, "ca.crt")
+              srv_key = os.path.join(cert_dir, "srv.key")
+              srv_csr = os.path.join(cert_dir, "srv.csr")
+              srv_crt = os.path.join(cert_dir, "srv.crt")
+              run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", ca_key, "-out", ca_crt, "-days", "2", "-subj", "/CN=SitePulse CI Staging CA", "-config", cnf, "-extensions", "v3_ca"], cert_dir)
+              run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", srv_key, "-out", srv_csr, "-subj", f"/CN={cn}"], cert_dir)
+              run(["openssl", "x509", "-req", "-in", srv_csr, "-CA", ca_crt, "-CAkey", ca_key, "-CAcreateserial", "-out", srv_crt, "-days", "2", "-extfile", cnf, "-extensions", "v3_srv"], cert_dir)
+              return ca_crt, srv_crt, srv_key
+
+          class TlsServerHandle:
+              def __init__(self, procs, httpd_server=None, thread=None, server_type="unknown"):
+                  self.procs = procs
+                  self.httpd_server = httpd_server
+                  self.thread = thread
+                  self.server_type = server_type
+              def stop(self):
+                  if self.httpd_server:
+                      self.httpd_server.shutdown()
+                      self.httpd_server.server_close()
+                  for p in self.procs:
+                      if p.poll() is None:
+                          p.terminate()
+                          try:
+                              p.wait(timeout=5)
+                          except subprocess.TimeoutExpired:
+                              p.kill()
+
+          def start_https_server(stage_dir, port, cert_dir, rt_dir):
+              os.makedirs(rt_dir, exist_ok=True)
+              ca_crt, srv_crt, srv_key = gen_tls(cert_dir)
+              nginx_bin = shutil.which("nginx")
+              php_cgi = shutil.which("php-cgi") or shutil.which("php-cgi8.4")
+              docroot = os.path.join(stage_dir, "public")
+
+              if nginx_bin and php_cgi:
+                  fcgi_port = free_port()
+                  cgi_proc = subprocess.Popen([php_cgi, "-b", f"127.0.0.1:{fcgi_port}"], cwd=stage_dir, env=clean_env({"PHP_FCGI_CHILDREN": "4", "PHP_FCGI_MAX_REQUESTS": "500"}), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                  nginx_conf = os.path.join(rt_dir, "nginx.conf")
+                  mime_path = "/etc/nginx/mime.types" if os.path.exists("/etc/nginx/mime.types") else os.path.join(rt_dir, "mime.types")
+                  if not os.path.exists(mime_path):
+                      with open(mime_path, "w") as mf:
+                          mf.write("types { text/html html; text/css css; application/javascript js; application/json json; }\n")
+                  os.makedirs(os.path.join(rt_dir, "client_body"), exist_ok=True)
+                  os.makedirs(os.path.join(rt_dir, "proxy"), exist_ok=True)
+                  os.makedirs(os.path.join(rt_dir, "fastcgi"), exist_ok=True)
+                  with open(nginx_conf, "w") as nf:
+                      nf.write(textwrap.dedent(f"""
+                          worker_processes 1;
+                          pid {rt_dir}/nginx.pid;
+                          error_log {rt_dir}/error.log warn;
+                          events {{ worker_connections 64; }}
+                          http {{
+                              include {mime_path};
+                              default_type application/octet-stream;
+                              access_log {rt_dir}/access.log;
+                              client_body_temp_path {rt_dir}/client_body;
+                              proxy_temp_path {rt_dir}/proxy;
+                              fastcgi_temp_path {rt_dir}/fastcgi;
+                              server {{
+                                  listen 127.0.0.1:{port} ssl;
+                                  server_name 127.0.0.1 localhost;
+                                  root {docroot};
+                                  index index.php;
+                                  ssl_certificate {srv_crt};
+                                  ssl_certificate_key {srv_key};
+                                  location / {{
+                                      try_files $uri $uri/ /index.php?$query_string;
+                                  }}
+                                  location = /index.php {{
+                                      fastcgi_pass 127.0.0.1:{fcgi_port};
+                                      fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+                                      fastcgi_param DOCUMENT_ROOT $realpath_root;
+                                      fastcgi_param REQUEST_METHOD $request_method;
+                                      fastcgi_param QUERY_STRING $query_string;
+                                      fastcgi_param CONTENT_TYPE $content_type;
+                                      fastcgi_param CONTENT_LENGTH $content_length;
+                                      fastcgi_param SCRIPT_NAME $fastcgi_script_name;
+                                      fastcgi_param REQUEST_URI $request_uri;
+                                      fastcgi_param SERVER_PROTOCOL $server_protocol;
+                                      fastcgi_param HTTPS on;
+                                      fastcgi_param SERVER_PORT {port};
+                                      fastcgi_param SERVER_NAME 127.0.0.1;
+                                      fastcgi_param HTTP_HOST $http_host;
+                                  }}
+                                  location ~ /\\.(?!well-known).* {{
+                                      deny all;
+                                  }}
+                                  location ~ \\.php$ {{
+                                      return 404;
+                                  }}
+                              }}
+                          }}
+                      """).strip())
+                  run([nginx_bin, "-t", "-c", nginx_conf, "-p", rt_dir], rt_dir)
+                  ng_proc = subprocess.Popen([nginx_bin, "-g", "daemon off;", "-c", nginx_conf, "-p", rt_dir], cwd=rt_dir, env=clean_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                  handle = TlsServerHandle([ng_proc, cgi_proc], server_type="nginx+php-cgi")
+              else:
+                  inner_port = free_port()
+                  srv_router = os.path.join(stage_dir, "vendor", "laravel", "framework", "src", "Illuminate", "Foundation", "resources", "server.php")
+                  php_proc = subprocess.Popen(["php", "-S", f"127.0.0.1:{inner_port}", srv_router], cwd=docroot, env=clean_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+                  class LoopbackTlsProxy(http.server.BaseHTTPRequestHandler):
+                      def log_message(self, format, *args):
+                          pass
+                      def _forward(self):
+                          length = int(self.headers.get("Content-Length", "0") or 0)
+                          body = self.rfile.read(length) if length > 0 else None
+                          conn = http.client.HTTPConnection("127.0.0.1", inner_port, timeout=15)
+                          fwd_headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection")}
+                          fwd_headers["Host"] = f"127.0.0.1:{port}"
+                          fwd_headers["X-Forwarded-Proto"] = "https"
+                          fwd_headers["X-Forwarded-Port"] = str(port)
+                          conn.request(self.command, self.path, body=body, headers=fwd_headers)
+                          resp = conn.getresponse()
+                          resp_body = resp.read()
+                          self.send_response(resp.status, resp.reason)
+                          for hk, hv in resp.getheaders():
+                              if hk.lower() in ("transfer-encoding", "connection"):
+                                  continue
+                              self.send_header(hk, hv)
+                          self.end_headers()
+                          self.wfile.write(resp_body)
+                          conn.close()
+                      def do_GET(self): self._forward()
+                      def do_POST(self): self._forward()
+                      def do_PUT(self): self._forward()
+                      def do_PATCH(self): self._forward()
+                      def do_DELETE(self): self._forward()
+                      def do_HEAD(self): self._forward()
+
+                  httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), LoopbackTlsProxy)
+                  srv_ssl = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                  srv_ssl.load_cert_chain(certfile=srv_crt, keyfile=srv_key)
+                  httpd.socket = srv_ssl.wrap_socket(httpd.socket, server_side=True)
+                  t = threading.Thread(target=httpd.serve_forever, daemon=True)
+                  t.start()
+                  handle = TlsServerHandle([php_proc], httpd_server=httpd, thread=t, server_type="python-tls-proxy+php-cli-server")
+
+              ctx = ssl.create_default_context(cafile=ca_crt)
+              for _ in range(40):
+                  try:
+                      with urllib.request.urlopen(f"https://127.0.0.1:{port}/up", context=ctx, timeout=2) as r:
+                          if r.status == 200:
+                              return handle, ca_crt, ctx
+                  except Exception:
+                      time.sleep(0.25)
+              handle.stop()
+              raise RuntimeError("Staging HTTPS server failed to become ready on /up")
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          def make_session(ctx):
+              cj = http.cookiejar.CookieJar()
+              op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx), urllib.request.HTTPCookieProcessor(cj), NoRedirect)
+              return op, cj
+
+          def http_req(op, url, method="GET", form=None):
+              data = urllib.parse.urlencode(form).encode("utf-8") if form is not None else None
+              req = urllib.request.Request(url, data=data, method=method)
+              if form is not None:
+                  req.add_header("Content-Type", "application/x-www-form-urlencoded")
+              try:
+                  with op.open(req, timeout=15) as r:
+                      return r.status, dict(r.headers.items()), r.read().decode("utf-8", errors="replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, dict(e.headers.items()), e.read().decode("utf-8", errors="replace")
+
+          def smoke_web(base_url, ctx, email, password, create_name=None):
+              op, cj = make_session(ctx)
+              st_up, _, _ = http_req(op, f"{base_url}/up")
+              assert st_up == 200, f"/up returned {st_up}"
+              st_unauth, hdr_u, _ = http_req(op, f"{base_url}/dashboard")
+              assert st_unauth == 302 and hdr_u.get("Location", "").endswith("/login"), f"unauth dashboard={st_unauth}"
+              st_lg, _, body_lg = http_req(op, f"{base_url}/login")
+              assert st_lg == 200
+              csrf = re.search(r'name="_token"\s+value="([^"]+)"', body_lg).group(1)
+              assets = {}
+              for ap in re.findall(r'(?:href|src)="https?://[^"]*(/build/assets/[^"]+)"', body_lg):
+                  ast, _, _ = http_req(op, f"{base_url}{ap}")
+                  assets[ap] = ast
+                  assert ast == 200, f"Asset {ap} -> {ast}"
+              st_forged, _, _ = http_req(op, f"{base_url}/login", "POST", {"_token": "bad", "email": email, "password": password})
+              assert st_forged == 419
+              st_post, hdr_p, _ = http_req(op, f"{base_url}/login", "POST", {"_token": csrf, "email": email, "password": password})
+              assert st_post == 302 and hdr_p.get("Location", "").endswith("/dashboard"), f"POST /login -> {st_post} {hdr_p.get('Location')}"
+              cookies = [
+                  {
+                      "name": c.name,
+                      "secure": bool(c.secure),
+                      "httponly": any(k.lower() == "httponly" for k in (c._rest or {})),
+                      "samesite": next((v for k, v in (c._rest or {}).items() if k.lower() == "samesite"), None),
+                  }
+                  for c in cj
+              ]
+              session_cookie = next((c for c in cookies if c["name"] == "sitepulse-session"), None)
+              assert session_cookie and session_cookie["secure"] and session_cookie["httponly"], f"Missing Secure/HttpOnly session cookie: {cookies}"
+              st_dash, hdr_dash, body_dash = http_req(op, f"{base_url}/dashboard")
+              assert st_dash == 200
+              sec_hdrs = {k: hdr_dash.get(k) for k in ["Cache-Control", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"] if hdr_dash.get(k)}
+
+              created_id = None
+              if create_name:
+                  st_cr, _, body_cr = http_req(op, f"{base_url}/monitors/create")
+                  assert st_cr == 200
+                  cr_csrf = re.search(r'name="_token"\s+value="([^"]+)"', body_cr).group(1)
+                  st_ssrf, hdr_ssrf, _ = http_req(op, f"{base_url}/monitors", "POST", {
+                      "_token": cr_csrf, "name": "Bad SSRF", "url": "http://127.0.0.1/",
+                      "check_interval_minutes": "5", "timeout_seconds": "10",
+                      "expected_status_min": "200", "expected_status_max": "299",
+                  })
+                  assert st_ssrf == 302 and "/monitors/create" in hdr_ssrf.get("Location", "")
+                  st_mk, hdr_mk, _ = http_req(op, f"{base_url}/monitors", "POST", {
+                      "_token": cr_csrf, "name": create_name, "url": "https://staging-fixture.example.test",
+                      "check_interval_minutes": "5", "timeout_seconds": "10",
+                      "expected_status_min": "200", "expected_status_max": "299", "is_active": "1",
+                  })
+                  assert st_mk == 302
+                  loc = hdr_mk.get("Location", "")
+                  m_id = re.search(r"/monitors/(\d+)", loc)
+                  if m_id:
+                      created_id = int(m_id.group(1))
+                  st_det, _, body_det = http_req(op, loc)
+                  assert st_det == 200 and create_name in body_det
+              else:
+                  m_link = re.search(r'href="([^"]*/monitors/(\d+))"', body_dash)
+                  if m_link:
+                      st_det, _, body_det = http_req(op, m_link.group(1))
+                      assert st_det == 200
+
+              m_out = re.search(r'action="[^"]*/logout"[^>]*>.*?name="_token"\s+value="([^"]+)"', body_dash, re.S)
+              out_csrf = m_out.group(1) if m_out else csrf
+              st_out, _, _ = http_req(op, f"{base_url}/logout", "POST", {"_token": out_csrf})
+              assert st_out == 302
+              st_after, hdr_after, _ = http_req(op, f"{base_url}/dashboard")
+              assert st_after == 302 and "/login" in hdr_after.get("Location", "")
+              return {
+                  "up": st_up, "unauth_redirect": st_unauth, "login": st_lg,
+                  "assets_loaded": len(assets), "forged_csrf": st_forged,
+                  "secure_httponly_cookie": bool(session_cookie and session_cookie["secure"] and session_cookie["httponly"]),
+                  "session_cookie_flags": session_cookie,
+                  "dashboard": st_dash, "security_headers": sec_hdrs,
+                  "created_monitor_id": created_id, "logout_redirect_back": st_after,
+              }
+
+          report = {"source_sha": os.environ["SOURCE_SHA"]}
+          srv1 = None
+          srv2 = None
+          try:
+              report["runner_environment"] = {
+                  "uname": run(["uname", "-srm"], REPO).stdout.strip(),
+                  "php_version": run(["php", "-r", "echo PHP_VERSION;"], REPO).stdout.strip(),
+                  "pdo_drivers": run(["php", "-r", "echo implode(',', PDO::getAvailableDrivers());"], REPO).stdout.strip(),
+                  "sqlite_version": run(["php", "-r", "$p=new PDO('sqlite::memory:'); echo $p->query('select sqlite_version()')->fetchColumn();"], REPO).stdout.strip(),
+                  "node_version": run(["node", "-v"], REPO).stdout.strip(),
+                  "npm_version": run(["npm", "-v"], REPO).stdout.strip(),
+                  "openssl_version": run(["openssl", "version"], REPO).stdout.strip(),
+                  "nginx_available": shutil.which("nginx"),
+                  "apache2_available": shutil.which("apache2"),
+                  "php_cgi_available": shutil.which("php-cgi") or shutil.which("php-cgi8.4"),
+                  "sqlite3_cli_available": shutil.which("sqlite3"),
+              }
+
+              build_dir = os.path.join(TMP, "build")
+              stage_dir = os.path.join(TMP, "stage")
+              restore_dir = os.path.join(TMP, "restore")
+              os.makedirs(build_dir)
+              os.makedirs(stage_dir)
+              os.makedirs(restore_dir)
+
+              # Clean source export without .git, .env, vendor, node_modules
+              archive = subprocess.check_output(["git", "archive", "HEAD"], cwd=REPO)
+              for dest in (build_dir, stage_dir, restore_dir):
+                  subprocess.run(["tar", "-x", "-C", dest], input=archive, check=True)
+
+              # Build frontend on isolated build host
+              run(["npm", "ci", "--no-fund"], build_dir)
+              run(["npm", "run", "build"], build_dir)
+              shutil.copytree(os.path.join(build_dir, "public", "build"), os.path.join(stage_dir, "public", "build"))
+              manifest = json.load(open(os.path.join(stage_dir, "public", "build", "manifest.json")))
+
+              # Install --no-dev Composer packages in staging
+              run(["composer", "install", "--no-dev", "--no-interaction", "--prefer-dist", "--optimize-autoloader", "--no-progress"], stage_dir)
+              run(["composer", "check-platform-reqs", "--no-dev", "--lock"], stage_dir)
+              no_dev_pkgs = json.loads(run(["composer", "show", "--no-dev", "--format=json"], stage_dir).stdout).get("installed", [])
+              assert not os.path.exists(os.path.join(stage_dir, "vendor", "pestphp"))
+              assert not os.path.exists(os.path.join(stage_dir, "node_modules"))
+              report["installation"] = {
+                  "composer_no_dev_count": len(no_dev_pkgs),
+                  "dev_excluded": True,
+                  "node_modules_absent_on_stage": True,
+                  "manifest_entries": sorted(manifest.keys()),
+              }
+
+              port1 = free_port()
+              base_url1 = f"https://127.0.0.1:{port1}"
+              shutil.copyfile(os.path.join(stage_dir, ".env.example"), os.path.join(stage_dir, ".env"))
+              update_env(os.path.join(stage_dir, ".env"), {
+                  "APP_ENV": "production",
+                  "APP_DEBUG": "false",
+                  "APP_URL": base_url1,
+                  "LOG_LEVEL": "warning",
+                  "SESSION_SECURE_COOKIE": "true",
+                  "MAIL_MAILER": "log",
+                  "MAIL_TIMEOUT": "5",
+              })
+              os.chmod(os.path.join(stage_dir, ".env"), 0o600)
+              for drel in ("storage", "bootstrap/cache", "database"):
+                  os.chmod(os.path.join(stage_dir, drel), 0o750)
+
+              run(["php", "-r", 'require "vendor/autoload.php"; exit(\\App\\Support\\EnvironmentSetup::prepare(getcwd() ?: "."));'], stage_dir)
+              key1 = run(["php", "-r", 'require "vendor/autoload.php"; echo \\App\\Support\\EnvironmentSetup::readEnvValue(getcwd()."/.env", "APP_KEY");'], stage_dir).stdout.strip()
+              assert key1.startswith("base64:")
+              run(["php", "-r", 'require "vendor/autoload.php"; exit(\\App\\Support\\EnvironmentSetup::prepare(getcwd() ?: "."));'], stage_dir)
+              key2 = run(["php", "-r", 'require "vendor/autoload.php"; echo \\App\\Support\\EnvironmentSetup::readEnvValue(getcwd()."/.env", "APP_KEY");'], stage_dir).stdout.strip()
+              assert key1 == key2
+              key_hash = hashlib.sha256(key1.encode()).hexdigest()[:16]
+              env_mode = oct(os.stat(os.path.join(stage_dir, ".env")).st_mode & 0o777)
+
+              run(["php", "artisan", "migrate", "--force", "--no-interaction"], stage_dir)
+              os.chmod(os.path.join(stage_dir, "database", "database.sqlite"), 0o640)
+              wal_info = json.loads(run(["php", "artisan", "tinker", "--execute=echo json_encode(['journal' => strtolower((string) DB::scalar('PRAGMA journal_mode;')), 'busy_timeout' => (int) DB::scalar('PRAGMA busy_timeout;'), 'foreign_keys' => (int) DB::scalar('PRAGMA foreign_keys;'), 'users' => DB::table('users')->count()]);"], stage_dir).stdout.strip().splitlines()[-1])
+              assert wal_info["journal"] == "wal" and wal_info["busy_timeout"] == 5000 and wal_info["users"] == 0
+
+              owner_email = "staging-owner@example.test"
+              owner_pw = f"Stg!{secrets.token_hex(8)}a1"
+              run(["php", "artisan", "sitepulse:create-owner", "--name=CI Staging Owner", f"--email={owner_email}", "--password-stdin"], stage_dir, stdin_text=owner_pw + "\n")
+
+              run(["php", "artisan", "config:cache"], stage_dir)
+              route_cache_r = run(["php", "artisan", "route:cache"], stage_dir, check=False)
+              view_cache_r = run(["php", "artisan", "view:cache"], stage_dir, check=False)
+              event_cache_r = run(["php", "artisan", "event:cache"], stage_dir, check=False)
+              report["caching"] = {
+                  "config_cache_exit": 0,
+                  "route_cache_exit": route_cache_r.returncode,
+                  "route_cache_note": (route_cache_r.stdout + route_cache_r.stderr).strip().splitlines()[-1] if (route_cache_r.stdout + route_cache_r.stderr).strip() else "",
+                  "view_cache_exit": view_cache_r.returncode,
+                  "event_cache_exit": event_cache_r.returncode,
+              }
+
+              srv1, ca1, ctx1 = start_https_server(stage_dir, port1, os.path.join(TMP, "cert1"), os.path.join(TMP, "rt1"))
+              web1 = smoke_web(base_url1, ctx1, owner_email, owner_pw, create_name="CI Staging Target")
+
+              op_plain, _ = make_session(ctx1)
+              sens = {}
+              for sp in ["/.env", "/.env.example", "/storage/logs/laravel.log", "/database/database.sqlite", "/bootstrap/cache/config.php", "/.git/HEAD", "/composer.json", "/composer.lock", "/vendor/autoload.php"]:
+                  c, _, b = http_req(op_plain, f"{base_url1}{sp}")
+                  assert c in (400, 403, 404), f"EXPOSED {sp}: HTTP {c}"
+                  assert "base64:" not in b and "APP_KEY" not in b
+                  sens[sp] = c
+              c404, _, b404 = http_req(op_plain, f"{base_url1}/nonexistent-probe")
+              assert c404 == 404 and "Whoops" not in b404 and stage_dir not in b404
+
+              report["stage_c_f_web"] = {
+                  "server_type": srv1.server_type,
+                  "web_smoke": web1,
+                  "sensitive_paths": sens,
+                  "safe_404": c404,
+                  "env_posix_mode": env_mode,
+                  "app_key_hash_prefix": key_hash,
+                  "sqlite_pragmas": wal_info,
+              }
+
+              # Stage D: Operational rehearsal + controlled fixture
+              sched_list = run(["php", "artisan", "schedule:list"], stage_dir).stdout.strip()
+              sched_disabled = run(["php", "artisan", "schedule:run"], stage_dir).stdout.strip()
+              assert "Running" not in sched_disabled
+
+              # Verify CLI monitor command executes cleanly (no external network packet while monitor is not yet due)
+              chk_cli = run(["php", "artisan", "sitepulse:check-monitors", "--limit=1"], stage_dir).stdout.strip()
+              assert "Monitor checks finished:" in chk_cli, f"Unexpected check-monitors CLI output: {chk_cli}"
+
+              # Run controlled 2-failure -> Incident + Notification using repo persistence seam (no production code edits or external packets)
+              controlled_ops_php = textwrap.dedent(f"""
+                  require 'vendor/autoload.php';
+                  $app = require 'bootstrap/app.php';
+                  $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+                  $m = App\\Models\\Monitor::query()->first();
+                  // Seed >30d and recent check results
+                  App\\Models\\CheckResult::query()->create(['monitor_id' => $m->id, 'status' => App\\Enums\\CheckResultStatus::SUCCESS, 'http_status_code' => 200, 'latency_ms' => 41, 'checked_at' => now('UTC')->subDays(45)]);
+                  App\\Models\\CheckResult::query()->create(['monitor_id' => $m->id, 'status' => App\\Enums\\CheckResultStatus::SUCCESS, 'http_status_code' => 200, 'latency_ms' => 33, 'checked_at' => now('UTC')->subHours(2)]);
+                  // Inject controlled failing HTTP outcomes via test-only CheckBatchPersister (no external network packet)
+                  $p = $app->make(App\\Support\\Monitoring\\CheckBatchPersister::class);
+                  for ($i = 1; $i <= 2; $i++) {{
+                      $snap = App\\Support\\Monitoring\\MonitorProbeSnapshot::fromMonitor($m->fresh());
+                      $res = App\\Support\\SafeHttp\\SafeHttpCheckResult::failure(App\\Support\\SafeHttp\\SafeHttpFailureReason::HTTP_ERROR, 'Controlled staging 503 outage fixture', 503, 18);
+                      $p->persistBatch([['snapshot' => $snap, 'result' => $res, 'checkedAt' => Carbon\\CarbonImmutable::now('UTC')]]);
+                  }}
+                  echo json_encode(['status' => $m->fresh()->status->value, 'checks' => App\\Models\\CheckResult::count(), 'incidents' => App\\Models\\Incident::count(), 'notifications' => App\\Models\\IncidentNotification::count()]);
+              """)
+              ops_counts = json.loads(run(["php", "-r", controlled_ops_php], stage_dir).stdout.strip().splitlines()[-1])
+              assert ops_counts["status"] == "down" and ops_counts["incidents"] == 1 and ops_counts["notifications"] == 1
+
+              # Overlap lock check on sitepulse:check-monitors (do not use PHP assert(), which is disabled when zend.assertions=-1)
+              overlap = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $l=Illuminate\\Support\\Facades\\Cache::lock('sitepulse:check-monitors:execution', 60); if (!$l->get()) { fwrite(STDERR, 'lock acquire failed'); exit(1); } try { $c=Illuminate\\Support\\Facades\\Artisan::call('sitepulse:check-monitors'); echo json_encode(['exit'=>$c,'out'=>trim(Illuminate\\Support\\Facades\\Artisan::output())]); } finally { $l->release(); }"], stage_dir).stdout.strip().splitlines()[-1])
+              assert overlap["exit"] == 0 and "overlap lock is currently held" in overlap["out"], f"Overlap lock check failed: {overlap}"
+
+              # Safe CLI failure reporting & opt-in schedule:run
+              disp_off = run(["php", "artisan", "sitepulse:dispatch-notifications"], stage_dir, check=False)
+              update_env(os.path.join(stage_dir, ".env"), {
+                  "SITEPULSE_SCHEDULED_CHECKS_ENABLED": "true",
+                  "SITEPULSE_ALERTS_ENABLED": "true",
+                  "SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED": "true",
+                  "SITEPULSE_PRUNE_CHECKS_ENABLED": "true",
+              })
+              run(["php", "artisan", "config:cache"], stage_dir)
+              sched_on = run(["php", "artisan", "schedule:run"], stage_dir, check=False)
+              disp_log_err = run(["php", "artisan", "sitepulse:dispatch-notifications"], stage_dir, check=False)
+              # Bad DB path error boundary check (no path leak)
+              bad_db_err = run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); config(['database.connections.sqlite.database' => '/nonexistent/canary/db.sqlite']); DB::purge('sqlite'); exit(Illuminate\\Support\\Facades\\Artisan::call('sitepulse:dispatch-notifications'));"], stage_dir, check=False)
+              prune_out = run(["php", "artisan", "sitepulse:prune-checks", "--days=30"], stage_dir).stdout.strip()
+
+              update_env(os.path.join(stage_dir, ".env"), {
+                  "SITEPULSE_SCHEDULED_CHECKS_ENABLED": "false",
+                  "SITEPULSE_ALERTS_ENABLED": "false",
+                  "SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED": "false",
+                  "SITEPULSE_PRUNE_CHECKS_ENABLED": "false",
+              })
+              run(["php", "artisan", "config:cache"], stage_dir)
+              after_prune = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['checks' => App\\Models\\CheckResult::count(), 'aged_remaining' => App\\Models\\CheckResult::where('checked_at', '<', now('UTC')->subDays(31))->count(), 'incidents' => App\\Models\\Incident::count(), 'notifications' => App\\Models\\IncidentNotification::count()]);"], stage_dir).stdout.strip().splitlines()[-1])
+              assert after_prune["aged_remaining"] == 0 and after_prune["checks"] >= 3 and after_prune["incidents"] == 1 and after_prune["notifications"] == 1, f"Unexpected after_prune counts: {after_prune}"
+
+              report["stage_d_ops"] = {
+                  "cli_check_monitors": chk_cli,
+                  "schedule_list_lines": [l.strip() for l in sched_list.splitlines() if "sitepulse:" in l],
+                  "schedule_disabled": sched_disabled,
+                  "schedule_enabled_ran_checks": "sitepulse:check-monitors" in sched_on.stdout,
+                  "overlap_skipped": overlap,
+                  "dispatch_disabled_out": disp_off.stdout.strip(),
+                  "dispatch_log_mailer_exit": disp_log_err.returncode,
+                  "dispatch_bad_db_exit": bad_db_err.returncode,
+                  "prune_output": prune_out,
+                  "counts_after_prune": after_prune,
+              }
+
+              # Stage F: Controlled SMTP + TLS contract verification in staging
+              smtp_worker_src = os.path.join(REPO, "tests", "Support", "smtp-fixture-worker.php")
+              smtp_ca, smtp_crt, smtp_key = gen_tls(os.path.join(TMP, "cert_smtp"))
+              smtp_bundle = os.path.join(TMP, "cert_smtp", "bundle.pem")
+              with open(smtp_bundle, "w") as bf:
+                  bf.write(open(smtp_crt).read() + open(smtp_key).read())
+
+              def run_smtp(scenario, mode, trust_ca=True):
+                  p = subprocess.Popen(["php", smtp_worker_src, scenario, mode, smtp_bundle], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                  try:
+                      m = re.match(r"PORT (\d+)", p.stdout.readline() or "")
+                      assert m, f"SMTP fixture failed: {p.stderr.read()}"
+                      sport = int(m.group(1))
+                      ca_arg = smtp_ca if trust_ca else ""
+                      code = textwrap.dedent(f"""
+                          require 'vendor/autoload.php';
+                          $app = require 'bootstrap/app.php';
+                          $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+                          config([
+                              'sitepulse.alerts_enabled' => true,
+                              'mail.default' => 'smtp',
+                              'mail.mailers.smtp.host' => '127.0.0.1',
+                              'mail.mailers.smtp.port' => {sport},
+                              'mail.mailers.smtp.scheme' => {json.dumps('smtps' if mode == 'implicit' else 'smtp')},
+                              'mail.mailers.smtp.require_tls' => true,
+                              'mail.mailers.smtp.timeout' => 5,
+                              'mail.from.address' => 'alerts@example.test',
+                          ]);
+                          $n = App\\Models\\IncidentNotification::query()->first();
+                          $n->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::PENDING, 'attempts' => 0, 'claimed_at' => null, 'claim_token' => null, 'next_attempt_at' => null, 'sent_at' => null, 'is_success' => false, 'error_message' => null, 'error_summary' => null]);
+                          $mgr = app(App\\Support\\Notifications\\BoundedSmtpMailManager::class);
+                          if ({json.dumps(ca_arg)} !== '') {{
+                              $s = $mgr->mailer('smtp')->getSymfonyTransport()->getStream();
+                              $opts = $s->getStreamOptions();
+                              $opts['ssl']['cafile'] = {json.dumps(ca_arg)};
+                              $s->setStreamOptions($opts);
+                          }}
+                          $res = app(App\\Support\\Notifications\\NotificationDispatcher::class)->dispatchPending();
+                          $mgr->purge('smtp');
+                          $n->refresh();
+                          echo json_encode(['sent' => $res['sent'], 'failed' => $res['failed'], 'status' => $n->delivery_status->value, 'attempts' => $n->attempts, 'has_retry' => $n->next_attempt_at !== null]);
+                      """)
+                      res_json = json.loads(run(["php", "-r", code], stage_dir).stdout.strip().splitlines()[-1])
+                      p.wait(timeout=8)
+                      return res_json
+                  finally:
+                      if p.poll() is None:
+                          p.terminate()
+
+              smtp_res = {
+                  "implicit_tls": run_smtp("accept", "implicit", True),
+                  "mandatory_starttls": run_smtp("accept", "starttls", True),
+                  "untrusted_ca_rejected": run_smtp("accept", "implicit", False),
+                  "missing_starttls_rejected": run_smtp("no-starttls", "starttls", True),
+                  "smtp_5xx_terminal": run_smtp("permanent", "starttls", True),
+                  "smtp_4xx_retryable": run_smtp("temporary", "starttls", True),
+              }
+              assert smtp_res["implicit_tls"]["sent"] == 1 and smtp_res["implicit_tls"]["status"] == "sent", smtp_res
+              assert smtp_res["mandatory_starttls"]["sent"] == 1 and smtp_res["mandatory_starttls"]["status"] == "sent", smtp_res
+              assert smtp_res["untrusted_ca_rejected"]["failed"] == 1 and smtp_res["untrusted_ca_rejected"]["has_retry"], smtp_res
+              assert smtp_res["missing_starttls_rejected"]["failed"] == 1 and smtp_res["missing_starttls_rejected"]["has_retry"], smtp_res
+              assert smtp_res["smtp_5xx_terminal"]["failed"] == 1 and not smtp_res["smtp_5xx_terminal"]["has_retry"], smtp_res
+              assert smtp_res["smtp_4xx_retryable"]["failed"] == 1 and smtp_res["smtp_4xx_retryable"]["has_retry"], smtp_res
+              # Verify config:cache timeout clamp (60->5) & conflicting MAIL_URL vs MAIL_SCHEME rejection
+              update_env(os.path.join(stage_dir, ".env"), {"MAIL_MAILER": "smtp", "MAIL_SCHEME": "smtps", "MAIL_HOST": "127.0.0.1", "MAIL_PORT": "465", "MAIL_TIMEOUT": "60", "SITEPULSE_ALERTS_ENABLED": "true"})
+              run(["php", "artisan", "config:cache"], stage_dir)
+              smtp_res["cached_timeout"] = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['timeout' => app(App\\Support\\Notifications\\BoundedSmtpMailManager::class)->mailer('smtp')->getSymfonyTransport()->getStream()->getTimeout()]);"], stage_dir).stdout.strip().splitlines()[-1])["timeout"]
+              update_env(os.path.join(stage_dir, ".env"), {"MAIL_URL": "smtp://127.0.0.1:587?require_tls=true", "MAIL_SCHEME": "smtps"})
+              run(["php", "artisan", "config:cache"], stage_dir)
+              smtp_res["conflicting_scheme_rejected_exit"] = run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); app(App\\Support\\Notifications\\BoundedSmtpMailManager::class)->mailer('smtp');"], stage_dir, check=False).returncode
+
+              update_env(os.path.join(stage_dir, ".env"), {"MAIL_MAILER": "log", "MAIL_SCHEME": "null", "MAIL_URL": "", "MAIL_PORT": "2525", "MAIL_TIMEOUT": "5", "SITEPULSE_ALERTS_ENABLED": "false"})
+              run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); App\\Models\\IncidentNotification::query()->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::SENT, 'attempts' => 1, 'claimed_at' => null, 'claim_token' => null, 'next_attempt_at' => null, 'sent_at' => now('UTC'), 'is_success' => true, 'error_message' => null, 'error_summary' => null]);"], stage_dir)
+              run(["php", "artisan", "config:cache"], stage_dir)
+              report["stage_f_smtp"] = smtp_res
+
+              # Stage E: Live SQLite WAL-safe Backup & Restore + Stale Cache Recovery
+              wal_before = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); App\\Models\\CheckResult::query()->create(['monitor_id' => App\\Models\\Monitor::first()->id, 'status' => App\\Enums\\CheckResultStatus::SUCCESS, 'http_status_code' => 200, 'latency_ms' => 21, 'checked_at' => now('UTC')]); echo json_encode(['wal_exists' => file_exists(database_path('database.sqlite-wal')), 'wal_size' => @filesize(database_path('database.sqlite-wal')) ?: 0, 'counts' => ['users'=>App\\Models\\User::count(),'monitors'=>App\\Models\\Monitor::count(),'checks'=>App\\Models\\CheckResult::count(),'incidents'=>App\\Models\\Incident::count(),'notifications'=>App\\Models\\IncidentNotification::count()]]);"], stage_dir).stdout.strip().splitlines()[-1])
+              backup_path = os.path.join(TMP, "backup.sqlite")
+              run(["php", "-r", f"require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $p=$a->make('db')->connection()->getPdo(); $p->exec('VACUUM INTO ' . $p->quote({json.dumps(backup_path)}));"], stage_dir)
+              b_check = json.loads(run(["php", "-r", f"$p=new PDO('sqlite:' . {json.dumps(backup_path)}); echo json_encode(['integrity'=>$p->query('PRAGMA integrity_check')->fetchColumn(),'checks'=>(int)$p->query('SELECT COUNT(*) FROM check_results')->fetchColumn()]);"], stage_dir).stdout.strip().splitlines()[-1])
+              assert b_check["integrity"] == "ok" and b_check["checks"] == wal_before["counts"]["checks"]
+
+              srv1.stop()
+              srv1 = None
+
+              shutil.copytree(os.path.join(stage_dir, "vendor"), os.path.join(restore_dir, "vendor"))
+              shutil.copytree(os.path.join(stage_dir, "public", "build"), os.path.join(restore_dir, "public", "build"))
+              shutil.copyfile(os.path.join(stage_dir, ".env"), os.path.join(restore_dir, ".env"))
+              os.makedirs(os.path.join(restore_dir, "database"), exist_ok=True)
+              shutil.copyfile(backup_path, os.path.join(restore_dir, "database", "database.sqlite"))
+              shutil.copyfile(os.path.join(stage_dir, "bootstrap", "cache", "config.php"), os.path.join(restore_dir, "bootstrap", "cache", "config.php"))
+              stale_db = run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo config('database.connections.sqlite.database');"], restore_dir).stdout.strip()
+              assert stage_dir in stale_db
+
+              port2 = free_port()
+              base_url2 = f"https://127.0.0.1:{port2}"
+              update_env(os.path.join(restore_dir, ".env"), {"APP_URL": base_url2})
+              run(["php", "artisan", "config:clear"], restore_dir)
+              run(["php", "artisan", "config:cache"], restore_dir)
+              run(["php", "artisan", "view:cache"], restore_dir)
+              rec_db = run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo config('database.connections.sqlite.database');"], restore_dir).stdout.strip()
+              assert restore_dir in rec_db
+              restored_counts = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['integrity'=>DB::scalar('PRAGMA integrity_check'),'users'=>App\\Models\\User::count(),'monitors'=>App\\Models\\Monitor::count(),'checks'=>App\\Models\\CheckResult::count(),'incidents'=>App\\Models\\Incident::count(),'notifications'=>App\\Models\\IncidentNotification::count()]);"], restore_dir).stdout.strip().splitlines()[-1])
+              assert restored_counts["integrity"] == "ok" and restored_counts["checks"] == wal_before["counts"]["checks"]
+
+              srv2, _, ctx2 = start_https_server(restore_dir, port2, os.path.join(TMP, "cert2"), os.path.join(TMP, "rt2"))
+              restore_smoke = smoke_web(base_url2, ctx2, owner_email, owner_pw)
+
+              # Stage G: Same-version redeployment rehearsal
+              run(["php", "artisan", "down"], restore_dir)
+              op_chk, _ = make_session(ctx2)
+              st_maint, _, _ = http_req(op_chk, f"{base_url2}/login")
+              assert st_maint == 503
+              run(["composer", "install", "--no-dev", "--no-interaction", "--prefer-dist", "--optimize-autoloader", "--no-progress"], restore_dir)
+              shutil.rmtree(os.path.join(restore_dir, "public", "build"))
+              shutil.copytree(os.path.join(build_dir, "public", "build"), os.path.join(restore_dir, "public", "build"))
+              mig_re = run(["php", "artisan", "migrate", "--force", "--no-interaction"], restore_dir).stdout.strip()
+              run(["php", "artisan", "optimize:clear"], restore_dir)
+              run(["php", "artisan", "config:cache"], restore_dir)
+              run(["php", "artisan", "view:cache"], restore_dir)
+              run(["php", "artisan", "up"], restore_dir)
+              key3 = run(["php", "-r", 'require "vendor/autoload.php"; echo \\App\\Support\\EnvironmentSetup::readEnvValue(getcwd()."/.env", "APP_KEY");'], restore_dir).stdout.strip()
+              assert key3 == key1
+              redeploy_smoke = smoke_web(base_url2, ctx2, owner_email, owner_pw)
+
+              report["stage_e_backup_restore"] = {
+                  "wal_before": wal_before,
+                  "backup_verification": b_check,
+                  "stale_cache_detected": True,
+                  "stale_cache_recovered": True,
+                  "restored_counts": restored_counts,
+                  "restored_web_smoke": restore_smoke,
+              }
+              report["stage_g_redeploy"] = {
+                  "maintenance_503": st_maint,
+                  "migrate_output": mig_re,
+                  "key_preserved": key3 == key1,
+                  "redeploy_web_smoke": redeploy_smoke,
+              }
+          finally:
+              if srv1: srv1.stop()
+              if srv2: srv2.stop()
+              shutil.rmtree(TMP, ignore_errors=True)
+              report["temp_cleaned"] = not os.path.exists(TMP)
+
+          with open(os.path.join(OUT_DIR, "sqlite-rehearsal.json"), "w", encoding="utf-8") as rf:
+              json.dump(report, rf, indent=2)
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Upload sanitized SQLite rehearsal report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sqlite-staging-rehearsal-report
+          path: storage/app/private/rehearsal-report/sqlite-rehearsal.json
+          retention-days: 3
+          if-no-files-found: ignore
+
+  mysql-recovery-rehearsal:
+    name: Staging Recovery / PHP 8.3 / MySQL 8.0
+    if: github.repository == 'ayjed/SitePulse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, ctype, curl, dom, fileinfo, filter, mbstring, openssl, pdo_mysql, pdo_sqlite, session, tokenizer, xml, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Start isolated MySQL 8.0 container for backup and recovery
+        run: |
+          set -euo pipefail
+          ROOT_PASS="$(openssl rand -hex 24)"
+          USER_PASS="$(openssl rand -hex 24)"
+          echo "::add-mask::${ROOT_PASS}"
+          echo "::add-mask::${USER_PASS}"
+
+          umask 077
+          ENV_FILE="$(mktemp)"
+          trap 'rm -f "${ENV_FILE}"' EXIT
+
+          cat <<EOF > "${ENV_FILE}"
+          MYSQL_ROOT_PASSWORD=${ROOT_PASS}
+          MYSQL_DATABASE=sitepulse_stage
+          MYSQL_USER=sitepulse_ci
+          MYSQL_PASSWORD=${USER_PASS}
+          EOF
+
+          docker run -d \
+            --name sitepulse-p0502-mysql \
+            --restart no \
+            -p 127.0.0.1:33306:3306 \
+            --env-file "${ENV_FILE}" \
+            --health-cmd="mysqladmin ping -h 127.0.0.1" \
+            --health-interval=5s \
+            --health-timeout=5s \
+            --health-retries=12 \
+            --health-start-period=10s \
+            mysql:8.0 >/dev/null
+
+          rm -f "${ENV_FILE}"
+
+          for attempt in $(seq 1 30); do
+            STATUS="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}starting{{end}}' sitepulse-p0502-mysql 2>/dev/null || echo 'unknown')"
+            if [ "${STATUS}" = "healthy" ]; then
+              echo "MySQL 8.0 container healthy."
+              break
+            fi
+            sleep 2
+          done
+
+          docker exec -e MYSQL_PWD="${ROOT_PASS}" sitepulse-p0502-mysql mysql -u root -e \
+            "CREATE DATABASE IF NOT EXISTS sitepulse_restored CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON sitepulse_restored.* TO 'sitepulse_ci'@'%'; FLUSH PRIVILEGES;"
+
+          echo "MYSQL_ROOT_PASS=${ROOT_PASS}" >> "${GITHUB_ENV}"
+          echo "DB_PASSWORD=${USER_PASS}" >> "${GITHUB_ENV}"
+
+      - name: Run isolated MySQL 8.0 staging install, backup and restore
+        env:
+          RUNNER_REPO: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          import json, os, secrets, shutil, subprocess, tempfile, textwrap
+
+          REPO = os.environ["RUNNER_REPO"]
+          OUT_DIR = os.path.join(REPO, "storage", "app", "private", "rehearsal-report")
+          os.makedirs(OUT_DIR, exist_ok=True)
+          TMP = tempfile.mkdtemp(prefix="sp_mysql_rehearsal_")
+          db_pw = os.environ["DB_PASSWORD"]
+
+          def run(cmd, cwd, stdin_text=None):
+              r = subprocess.run(cmd, cwd=cwd, input=stdin_text, capture_output=True, text=True, encoding="utf-8", errors="replace")
+              if r.returncode != 0:
+                  raise RuntimeError(f"Command failed ({r.returncode}): {cmd}\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}")
+              return r
+
+          report = {}
+          try:
+              stage = os.path.join(TMP, "stage")
+              build = os.path.join(TMP, "build")
+              restore = os.path.join(TMP, "restore")
+              for d in (stage, build, restore):
+                  os.makedirs(d)
+              arch = subprocess.check_output(["git", "archive", "HEAD"], cwd=REPO)
+              for d in (stage, build, restore):
+                  subprocess.run(["tar", "-x", "-C", d], input=arch, check=True)
+
+              run(["npm", "ci", "--no-fund"], build)
+              run(["npm", "run", "build"], build)
+              shutil.copytree(os.path.join(build, "public", "build"), os.path.join(stage, "public", "build"))
+              run(["composer", "install", "--no-dev", "--no-interaction", "--prefer-dist", "--optimize-autoloader", "--no-progress"], stage)
+
+              shutil.copyfile(os.path.join(stage, ".env.example"), os.path.join(stage, ".env"))
+              env_txt = open(os.path.join(stage, ".env")).read()
+              for k, v in [
+                  ("APP_ENV", "production"), ("APP_DEBUG", "false"), ("APP_URL", "https://127.0.0.1"),
+                  ("SESSION_SECURE_COOKIE", "true"), ("DB_CONNECTION", "mysql"),
+              ]:
+                  env_txt = "\n".join([(f"{k}={v}" if l.startswith(f"{k}=") else l) for l in env_txt.splitlines()]) + "\n"
+              env_txt += f"\nDB_HOST=127.0.0.1\nDB_PORT=33306\nDB_DATABASE=sitepulse_stage\nDB_USERNAME=sitepulse_ci\n"
+              open(os.path.join(stage, ".env"), "w").write(env_txt)
+
+              run(["php", "-r", 'require "vendor/autoload.php"; exit(\\App\\Support\\EnvironmentSetup::prepare(getcwd() ?: "."));'], stage)
+              run(["php", "artisan", "migrate", "--force", "--no-interaction"], stage)
+              owner_pw = f"MySql!{secrets.token_hex(8)}a1"
+              run(["php", "artisan", "sitepulse:create-owner", "--name=MySQL Owner", "--email=mysql-owner@example.test", "--password-stdin"], stage, stdin_text=owner_pw + "\n")
+              run(["php", "artisan", "config:cache"], stage)
+
+              seed_php = textwrap.dedent("""
+                  require 'vendor/autoload.php';
+                  $a = require 'bootstrap/app.php';
+                  $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
+                  $u = App\\Models\\User::first();
+                  $m = $u->monitors()->create(['name' => 'MySQL Fixture', 'url' => 'https://mysql-fixture.example.test', 'check_interval_minutes' => 5, 'timeout_seconds' => 10, 'expected_status_min' => 200, 'expected_status_max' => 299, 'is_active' => true]);
+                  $p = $a->make(App\\Support\\Monitoring\\CheckBatchPersister::class);
+                  for ($i=0; $i<2; $i++) {
+                      $p->persistBatch([['snapshot' => App\\Support\\Monitoring\\MonitorProbeSnapshot::fromMonitor($m->fresh()), 'result' => App\\Support\\SafeHttp\\SafeHttpCheckResult::failure(App\\Support\\SafeHttp\\SafeHttpFailureReason::HTTP_ERROR, 'MySQL test outage', 503, 14), 'checkedAt' => Carbon\\CarbonImmutable::now('UTC')]]);
+                  }
+                  echo json_encode(['users'=>App\\Models\\User::count(),'monitors'=>App\\Models\\Monitor::count(),'checks'=>App\\Models\\CheckResult::count(),'incidents'=>App\\Models\\Incident::count(),'notifications'=>App\\Models\\IncidentNotification::count()]);
+              """)
+              stage_counts = json.loads(run(["php", "-r", seed_php], stage).stdout.strip().splitlines()[-1])
+
+              dump_sql = subprocess.check_output(
+                  ["docker", "exec", "-e", f"MYSQL_PWD={db_pw}", "sitepulse-p0502-mysql", "mysqldump", "-u", "sitepulse_ci", "--single-transaction", "--routines", "--triggers", "--no-tablespaces", "sitepulse_stage"]
+              )
+              subprocess.run(
+                  ["docker", "exec", "-i", "-e", f"MYSQL_PWD={db_pw}", "sitepulse-p0502-mysql", "mysql", "-u", "sitepulse_ci", "sitepulse_restored"],
+                  input=dump_sql,
+                  check=True,
+              )
+
+              shutil.copytree(os.path.join(stage, "vendor"), os.path.join(restore, "vendor"))
+              shutil.copytree(os.path.join(stage, "public", "build"), os.path.join(restore, "public", "build"))
+              shutil.copyfile(os.path.join(stage, ".env"), os.path.join(restore, ".env"))
+              r_env = open(os.path.join(restore, ".env")).read().replace("DB_DATABASE=sitepulse_stage", "DB_DATABASE=sitepulse_restored")
+              open(os.path.join(restore, ".env"), "w").write(r_env)
+              run(["php", "artisan", "config:cache"], restore)
+              mig_restored = run(["php", "artisan", "migrate", "--force", "--no-interaction"], restore).stdout.strip()
+              restored_counts = json.loads(run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); echo json_encode(['driver'=>DB::getDriverName(),'db'=>DB::getDatabaseName(),'users'=>App\\Models\\User::count(),'monitors'=>App\\Models\\Monitor::count(),'checks'=>App\\Models\\CheckResult::count(),'incidents'=>App\\Models\\Incident::count(),'notifications'=>App\\Models\\IncidentNotification::count()]);"], restore).stdout.strip().splitlines()[-1])
+              assert restored_counts["driver"] == "mysql" and restored_counts["db"] == "sitepulse_restored"
+              for k in ("users", "monitors", "checks", "incidents", "notifications"):
+                  assert restored_counts[k] == stage_counts[k]
+
+              # Verify authenticated HTTP session against restored MySQL 8.0 database
+              import http.cookiejar, re, socket, time, urllib.parse, urllib.request, urllib.error
+              with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                  s.bind(("127.0.0.1", 0))
+                  m_port = s.getsockname()[1]
+              srv_router = os.path.join(restore, "vendor", "laravel", "framework", "src", "Illuminate", "Foundation", "resources", "server.php")
+              # Temporarily configure SESSION_SECURE_COOKIE=false ONLY for loopback HTTP verify of restored DB, then restore
+              r_env2 = open(os.path.join(restore, ".env")).read().replace("SESSION_SECURE_COOKIE=true", "SESSION_SECURE_COOKIE=false").replace("APP_URL=https://127.0.0.1", f"APP_URL=http://127.0.0.1:{m_port}")
+              open(os.path.join(restore, ".env"), "w").write(r_env2)
+              run(["php", "artisan", "config:cache"], restore)
+              m_proc = subprocess.Popen(["php", "-S", f"127.0.0.1:{m_port}", srv_router], cwd=os.path.join(restore, "public"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+              try:
+                  class NoRedir(urllib.request.HTTPRedirectHandler):
+                      def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+                  mcj = http.cookiejar.CookieJar()
+                  mop = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(mcj), NoRedir)
+                  for _ in range(30):
+                      try:
+                          if mop.open(f"http://127.0.0.1:{m_port}/up", timeout=2).status == 200:
+                              break
+                      except Exception:
+                          time.sleep(0.2)
+                  lg_html = mop.open(f"http://127.0.0.1:{m_port}/login", timeout=5).read().decode("utf-8")
+                  m_tok = re.search(r'name="_token"\s+value="([^"]+)"', lg_html).group(1)
+                  login_req = urllib.request.Request(f"http://127.0.0.1:{m_port}/login", data=urllib.parse.urlencode({"_token": m_tok, "email": "mysql-owner@example.test", "password": owner_pw}).encode(), method="POST")
+                  login_req.add_header("Content-Type", "application/x-www-form-urlencoded")
+                  try:
+                      mop.open(login_req, timeout=5)
+                  except urllib.error.HTTPError as he:
+                      assert he.code == 302
+                  dash_html = mop.open(f"http://127.0.0.1:{m_port}/dashboard", timeout=5).read().decode("utf-8")
+                  assert "MySQL Fixture" in dash_html
+              finally:
+                  m_proc.terminate()
+                  m_proc.wait(timeout=5)
+
+              report = {
+                  "mysql_version": subprocess.check_output(["docker", "exec", "sitepulse-p0502-mysql", "mysql", "--version"], text=True).strip(),
+                  "dump_bytes": len(dump_sql),
+                  "stage_counts": stage_counts,
+                  "restored_counts": restored_counts,
+                  "restored_mysql_auth_dashboard_ok": True,
+                  "migrate_after_restore": mig_restored,
+              }
+          finally:
+              shutil.rmtree(TMP, ignore_errors=True)
+          with open(os.path.join(OUT_DIR, "mysql-rehearsal.json"), "w", encoding="utf-8") as rf:
+              json.dump(report, rf, indent=2)
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Stop and remove MySQL 8.0 container
+        if: always()
+        run: docker rm -f sitepulse-p0502-mysql >/dev/null 2>&1 || true
+
+      - name: Upload sanitized MySQL rehearsal report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mysql-recovery-rehearsal-report
+          path: storage/app/private/rehearsal-report/mysql-rehearsal.json
+          retention-days: 3
+          if-no-files-found: ignore

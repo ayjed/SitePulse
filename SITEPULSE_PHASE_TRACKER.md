@@ -1,13 +1,13 @@
 # SitePulse Master Phase Tracker
 
 **Project:** SitePulse  
-**Current phase** 05 — Release preparation (P05-01 installation verification)
+**Current phase** 05 — Release preparation (P05-02 deployment rehearsal in review)
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
 **Approved by** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28, Phase 04 approved 2026-11-28)
 **Approval date:** 2026-11-28
 **Last reviewed:** 2026-11-28
 **Maintainer:** @ayjed  
-**Git tracking** Branch `codex/phase-05-installation-verification` from `main` `105f94f` ([remote](https://github.com/ayjed/SitePulse))
+**Git tracking** Branch `codex/phase-05-deployment-rehearsal` from `main` `979f00ac` ([remote](https://github.com/ayjed/SitePulse))
 
 ## Status legend
 - `NOT STARTED`: no work approved
@@ -40,7 +40,8 @@
 - [x] Phase 04 P04-02: Maintainer accepted the [TLS verification evidence](docs/audits/P04_02_TLS_VERIFICATION.md). PR #17 squash-merged at `ce41409203e0547b7c6811f7f207988d55a8a58d` after all four required checks passed in run `46165212083`.
 - [x] Phase 04 P04-03 closed through PR #18 at `9c2dadeb4c7bbe1d9e6b5f60e29ddb4e5a89fe1d`. The authorized replacement CI run `46169341112` passed all four jobs. [Notification reliability evidence](docs/audits/P04_03_NOTIFICATION_RELIABILITY.md)
 - [x] Phase 04 P04-04 maintainer approval effective after the verified merge of PR #19 at `105f94f04a58592af97bd6203b2aad12432c130a`. The [acceptance audit](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) preserves the limitations and evidence.
-- [ ] Phase 05 P05-01 [installation evidence](docs/audits/P05_01_INSTALLATION_VERIFICATION.md) awaits maintainer review. P05-02 requires separate authorization.
+- [x] Phase 05 P05-01: Maintainer accepted [installation evidence](docs/audits/P05_01_INSTALLATION_VERIFICATION.md) and limitations; PR #20 squash-merged into `main` at `979f00acdf49e7c856e69750fa2f75a5eed4933e` (post-merge `main` CI run `46174976532` passed).
+- [ ] Phase 05 P05-02 [deployment rehearsal evidence](docs/audits/P05_02_DEPLOYMENT_REHEARSAL.md) awaits maintainer review (`codex/phase-05-deployment-rehearsal`; local Windows `pdo_sqlite` blocked by Smart App Control; Ubuntu CI SQLite WAL + Nginx + MySQL `8.0.46` recovery rehearsal run `46177849505` passed). P05-03 requires separate authorization.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.
@@ -113,6 +114,8 @@
 | 2026-11-28 | 03 | P03-01 (`codex/phase-03-dashboard-overview`): Owner-only status overview with manual refresh, bounded cursor pagination, and stored last-check and latency data | Local PHP 8.4 / SQLite suite passed (`294` tests, `2,008` assertions), including the overview suite (`11` tests, `110` assertions). Composer validation, lockfile platform check and audit, Pint, `npm ci`, and production build passed. Desktop and mobile preview and keyboard refresh were checked. | In review |
 | 2026-11-28 | 03 | P03-02 (`codex/phase-03-history-uptime`): Owner-authorized uptime, check history, latency samples, and incident history | Local suite passed (`316` tests, `2,174` assertions), including `12` history tests and `116` assertions. Quality checks passed. [Phase 03 benchmark and plans](docs/phases/PHASE_03_DASHBOARD.md#retained-history-benchmark) measure the existing indexes on SQLite and MySQL 8.0 using 432,000 checks per database. | In review |
 | 2026-11-28 | 03 | P03-03 (`codex/phase-03-dashboard-visualization`): Authorized monitor detail with observed-check uptime, accessible latency plot and table, and bounded check and incident history | Local suite passed (`334` tests, `2,332` assertions), including `18` detail tests and `158` assertions. Responsive and keyboard smoke checks passed. [Combined request benchmark](docs/phases/PHASE_03_DASHBOARD.md#combined-detail-request-benchmark) measured 10 GET and 11 Livewire refresh statements with one aggregate per request. | In review |
+| 2026-11-28 | 05 | P05-01 (`codex/phase-05-installation-verification`, PR #20) -> `979f00acdf49e7c856e69750fa2f75a5eed4933e` (`main`) | Squash-merged PR #20 at authorized head `dee36aa83132a58ebd2582c398e886946484964a` (`46173107169` 4/4 PASS, post-merge `main` CI `46174976532` PASS) | Merged (PR #20) |
+| 2026-11-28 | 05 | P05-02 (`codex/phase-05-deployment-rehearsal`): Added manual deployment rehearsal workflow, operator runbook ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)), and [P05-02 audit](docs/audits/P05_02_DEPLOYMENT_REHEARSAL.md) | Windows `php_pdo_sqlite.dll` blocked by Smart App Control (`3033/3077/3118`); authorized Ubuntu CI staging (`nginx+php-cgi` HTTPS, SQLite WAL `VACUUM INTO` + `MySQL 8.0.46` dump/restore, loopback SMTP TLS, pruning, redeploy) passed (`46177849505`) | In Review (Draft PR; Phase 05 IN PROGRESS) |
 
 ## Change approval protocol
 1. Propose task with scope and acceptance criteria.

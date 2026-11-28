@@ -1,0 +1,34 @@
+# Security Policy
+
+## Reporting Status
+
+SitePulse is currently in pre-release development (**Phase 05 — IN PROGRESS**; no tagged release has been published yet).
+
+- **Private vulnerability reporting status:** As of `2026-11-28`, GitHub Private Vulnerability Reporting is **not enabled** on this repository, and no dedicated security contact email address is published.
+- **Public issue and PR prohibition:** Do **not** report security vulnerabilities through public GitHub issues, pull requests, comments, or discussions. Do **not** publish exploit payloads, SSRF bypass chains, credential-leak reproductions, private IP targets, or unpatched vulnerability details in public forums.
+
+Enabling GitHub Private Vulnerability Reporting or an authorized maintainer security contact is an open prerequisite before public release publication (`P05-06` / `P05-07`). Until a private reporting channel is explicitly announced here, hold suspected vulnerability details privately rather than posting them publicly.
+
+## Supported Versions
+
+Only the active development branch (`main`) receives security fixes during Phase 05 pre-release preparation. No released version (`v0.1.0` or later) has been published yet.
+
+| Version | Supported for Security Updates |
+|---|---|
+| `main` (unreleased) | Active development fixes |
+| `< 0.1.0` / prior dev states | Not supported |
+
+## Disclosure & Scope Expectations
+
+Once a private channel is enabled by the maintainer, include sanitized details when reporting:
+- Affected commit SHA or version and component (SSRF client, authentication/session/CSRF, alert dispatch/SMTP TLS, or CLI commands).
+- Minimal non-destructive reproduction steps using RFC 6761 `.test`/loopback fixtures.
+- Impact assessment and suggested remediation if available.
+
+**Sensitive information handling:** Never share `.env` files, `APP_KEY` values, SMTP credentials, database dumps, session cookies, CSRF tokens, or real target infrastructure details.
+
+**No SLA or bounty program:** SitePulse is independently maintained; no response/remediation timeline is promised, and no bug bounty program exists.
+
+## Known Design Boundaries & Threat Model
+
+For implementation security controls (`SEC-01`–`SEC-16` SSRF protections, socket IP pinning, peer IP checks, owner-only auth, authenticated SMTP enforcement, and documented synchronous OS `dns_get_record()` / ADR-0004 SMTP duplicate-acceptance boundaries), see [docs/SECURITY.md](docs/SECURITY.md).

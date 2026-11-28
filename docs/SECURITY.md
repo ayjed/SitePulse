@@ -3,6 +3,8 @@
 **Status:** IN REVIEW (Phase 00 Final Technical Corrections)  
 **Date:** 2026-11-23  
 
+> For public vulnerability disclosure policy and reporting status, see the root [SECURITY.md](../SECURITY.md). This document covers internal security architecture, SSRF defenses, and threat modeling.
+
 ---
 
 ## 1. High-Risk Security Boundary

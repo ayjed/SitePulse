@@ -242,8 +242,10 @@ erDiagram
 ---
 
 ## 5. Architectural Decision Records (ADRs)
+
 - [ADR-0001: Application Stack and Dependency Compatibility](decisions/ADR-0001-stack.md)
 - [ADR-0002: Safe HTTP Client and SSRF Protection](decisions/ADR-0002-safe-http-client.md)
 - [ADR-0003: Database Storage Strategy, Concurrency, and Data Retention](decisions/ADR-0003-data-retention-and-storage.md)
 - [ADR-0004: Incident State Machine and Notification Strategy](decisions/ADR-0004-incident-state-and-alerts.md)
+- [ADR-0007: Accessible owner idle-session extension](decisions/ADR-0007-owner-idle-session-extension.md)
 - Environment Specification: [HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md)

@@ -5,7 +5,7 @@
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
 **Approved by** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28, Phase 04 approved 2026-11-28)
 **Approval date:** 2026-11-28
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-29
 **Maintainer:** @ayjed  
 **Git tracking** Branch `audit/phase-05-accessibility-verification` from `main` `1818532` ([remote](https://github.com/ayjed/SitePulse))
 
@@ -44,7 +44,7 @@
 - [x] Phase 05 P05-02: Maintainer accepted [deployment rehearsal evidence](docs/audits/P05_02_DEPLOYMENT_REHEARSAL.md) and hosting limitations; PR #21 squash-merged into `main` at `7240503498e56790ebcad63c565fba953f5f0d73` (CI `46178226368`, Rehearsal `46178220115`).
 - [x] Phase 05 P05-03: Maintainer accepted [open-source readiness evidence](docs/audits/P05_03_OPEN_SOURCE_READINESS.md); PR #22 squash-merged into `main` at `7f9a5a9ee350016bc4c707b266a8edd2f15d668b` (`CI` `46180158219` 4/4 PASS).
 - [x] Phase 05 P05-04 [product presentation, synthetic screenshots, metadata, and P05-05 plan](docs/audits/P05_04_PRODUCT_PRESENTATION.md): PR #23 squash-merged at `18185325cd7a2e7945bb43f348fcd160cdef34a1` (`CI` `46184582966` 4/4 PASS). `README.md`, `SECURITY.md` with active GitHub Private Vulnerability Reporting, `.github/FUNDING.yml`, authorized GitHub description & 15 topics, `docs/BRANDING_AND_SOCIAL_PREVIEW.md`, 5 synthetic PNGs under `docs/images/`, and [`docs/audits/P05_05_ACCESSIBILITY_PLAN.md`](docs/audits/P05_05_ACCESSIBILITY_PLAN.md) are merged.
-- [ ] Phase 05 P05-05 accessibility verification: IN PROGRESS. Main baseline `18185325cd7a2e7945bb43f348fcd160cdef34a1`. [Preliminary audit](docs/audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md), [50-criterion matrix](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) and [manual walkthrough](docs/audits/P05_05_MANUAL_WALKTHROUGH.md) updated in draft PR #24. Default session expiry requires a secure WCAG 2.1 SC 2.2.1 resolution. Human and AT verification have not been executed. Gate OPEN. P05-06 and publication await later authorization.
+- [ ] Phase 05 P05-05 accessibility verification: IN PROGRESS. Main baseline `18185325cd7a2e7945bb43f348fcd160cdef34a1`. [Draft PR #24](https://github.com/ayjed/SitePulse/pull/24) implements the authorized [owner session timing remediation](docs/decisions/ADR-0007-owner-idle-session-extension.md) for WCAG 2.1 SC 2.2.1. Human and AT verification remains pending under the [50-criterion matrix](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) and [manual walkthrough](docs/audits/P05_05_MANUAL_WALKTHROUGH.md). Gate OPEN. P05-06 and publication await later authorization.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.

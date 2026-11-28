@@ -5,7 +5,7 @@
 **Prior draft** `f732fae51d4a5c492c5de605b78073eb11848a27`, CI [46195265387](https://github.com/ayjed/SitePulse/actions/runs/46195265387).
 **Technical corrections** Review the exact head of [draft PR #24](https://github.com/ayjed/SitePulse/pull/24). Pin the candidate again after fixes and review prior to manual sign-off.
 
-The original review recorded 28 PASS, 12 N/A, 6 automated-only and 4 pending at its baseline. Those were inspection and automation labels. This matrix revisits each criterion and records what remains. **Review** means applicable or potentially applicable with source or automated evidence and human cross-check still due. **N/A** is a current applicability judgment to reconfirm in M9. **Blocker** means the default behavior needs an approved resolution before gate closure. **Satisfied by note** uses the normative WCAG 2.1 HTML/XML parsing note. The letters M1–M9 refer to the [manual walkthrough](P05_05_MANUAL_WALKTHROUGH.md).
+The original review recorded 28 PASS, 12 N/A, 6 automated-only and 4 pending at its baseline. The preliminary audit then found one implementation blocker, SC 2.2.1. This matrix records what remains. **Review** identifies an applicable or potentially applicable criterion with source or automated evidence and human cross-check still due. **N/A** is a current applicability judgment to reconfirm in M9. **Satisfied by note** uses the normative WCAG 2.1 HTML/XML parsing note. The letters M1–M9 refer to the [manual walkthrough](P05_05_MANUAL_WALKTHROUGH.md).
 
 | Criterion (level) | Disposition | Technical evidence and remaining check |
 |---|---|---|
@@ -32,7 +32,7 @@ The original review recorded 28 PASS, 12 N/A, 6 automated-only and 4 pending at 
 | 2.1.1 Keyboard (A) | Review | Automated sign-in, create/edit, sign-out, disclosure, pagination, filters and local scrolling exercises. Repeat all paths with keyboard and AT. M2/M3. |
 | 2.1.2 No Keyboard Trap (A) | Review | Native details/summary disclosure and scrollable regions. Delete confirmation is an inline disclosure with a keyboard-operated cancel summary. Verify forward and reverse exit. M2/M3. |
 | 2.1.4 Character Key Shortcuts (A) | N/A | No authored single-character shortcuts found. M9. |
-| 2.2.1 Timing Adjustable (A) | **Blocker** | Default idle timeout of 120 minutes applies to unfinished owner work. The synthetic expiry test exercises rejected save and lost unsaved changes. Operator configuration alone supplies no user-facing adjustment. No exception has been established. M8. |
+| 2.2.1 Timing Adjustable (A) | **Review** | The approved extension mechanism addresses the original default-timeout failure. Server-side and browser regressions cover a 300-second configured default warning, 30 seconds at the supported minimum, 11 renewals, preserved draft and focus, and idle expiration. Independently verify the real keyboard response opportunity, warning and result with AT and reauthentication in M8. [ADR-0007](../decisions/ADR-0007-owner-idle-session-extension.md) |
 | 2.2.2 Pause, Stop, Hide (A) | N/A | Refresh is explicit. No polling, continuous animation or auto-updating monitored content found in the covered views. M9. |
 | 2.3.1 Three Flashes or Below Threshold (A) | Review | CSS and Livewire interactions inspected for repeated flashing. Check actual transitions, loading and error states. M4/M9. |
 | 2.4.1 Bypass Blocks (A) | Review | Repeated owner chrome has a skip link and focusable heading target. Landing navigation is a separate short header. Verify through login, dashboard, list and all forms. M1/M2. |
@@ -60,6 +60,6 @@ The original review recorded 28 PASS, 12 N/A, 6 automated-only and 4 pending at 
 | 4.1.2 Name, Role, Value (A) | Review | Native semantics, corrected password command and contextual actions. Verify disclosed/expanded, selected and disabled states using actual AT. M2/M3. |
 | 4.1.3 Status Messages (AA) | Review | Loading and completion update persistent live regions; server-side error alerts and redirect flash remain separate cases. Test speech and focus under M1–M3/M8. |
 
-There are 50 A/AA criteria. Criterion 1.4.6 is **Contrast (Enhanced)** at AAA and outside this matrix. Counts: 38 Review, 10 N/A, 1 Blocker, 1 Satisfied by note. **Full human and AT verification remains open.** A short or absent visual countdown does not exempt a server-set idle time limit. [WCAG 2.1](https://www.w3.org/TR/WCAG21/) · [Timing Adjustable](https://www.w3.org/WAI/WCAG21/Understanding/timing-adjustable.html)
+There are 50 A/AA criteria. Criterion 1.4.6 is **Contrast (Enhanced)** at AAA and outside this matrix. Counts are 39 Review, 10 N/A and 1 Satisfied by note. Full human and AT verification remains open. [WCAG 2.1](https://www.w3.org/TR/WCAG21/) · [Timing Adjustable](https://www.w3.org/WAI/WCAG21/Understanding/timing-adjustable.html)
 
 Record the final candidate, results, deficiencies, retests and applicable scope before asking @ayjed to approve closure. [ADR-0005](../decisions/ADR-0005-phase-03-accessibility-release-gate.md)

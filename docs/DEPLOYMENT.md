@@ -13,6 +13,7 @@
 - Confirm **Composer 2.7+** (unless deploying a pre-built release package) and build-host **Node.js `^20.19.0 || >=22.12.0` + npm** for asset compilation.
 - Confirm direct outbound HTTP/HTTPS connectivity (ports `80`, `443`, `8080`, `8443`), DNS resolution, and an up-to-date CA bundle (`curl` and PHP OpenSSL).
 - Confirm **1-minute system cron** access running PHP CLI as an identity aligned with web-SAPI write permissions on `storage/`, `bootstrap/cache/`, and `database/` (for SQLite WAL).
+- Deploy the web app on one host and keep its `storage/framework/session-locks/` on a private writable local filesystem where PHP workers can take exclusive `flock` locks. Use the same lock directory for every active worker. If an upgrade changes the storage path, drain the old workers before switching. Use `SESSION_DRIVER=database` for production. File sessions are supported locally. Multi-host and network filesystem locking are unverified.
 - Verify whether your host enforces OS application-control policies (see [Windows Smart App Control note](HOSTING_REQUIREMENTS.md#33-development-workstation-caveat-windows-smart-app-control)).
 
 ---
@@ -32,6 +33,8 @@ composer check-platform-reqs --no-dev --lock
 ```
 
 Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first.
+
+Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache after edits. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
 
 ---
 

@@ -8,6 +8,7 @@ SitePulse is a self-hosted, single-owner dashboard for tracking HTTP and HTTPS a
 - Bounded availability and latency history, incident tracking and durable alert events.
 - Destination-validated HTTP probes, verified HTTPS origin certificate attribution and authenticated SMTP transport.
 - Responsive dashboards with latency summaries and equivalent data tables. Accessibility evidence and its manual gate are tracked in Phase 05.
+- An owner idle-session warning with keyboard-operable renewal that preserves in-progress edits. Pinned-candidate human and assistive-technology verification is pending.
 
 Install from the eventual approved artifact. Verified environments cover PHP 8.3/8.4, SQLite WAL and MySQL 8.0. Commercial hosting and MariaDB remain unverified. Scheduled checks, alerts, scheduled dispatch and pruning start disabled. Preserve the app key and verify backups. [Installation](../README.md) · [Deployment](DEPLOYMENT.md)
 

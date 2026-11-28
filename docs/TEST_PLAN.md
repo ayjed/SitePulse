@@ -104,6 +104,10 @@ Run SEC-01 through SEC-16, real cURL integration, the incident, notification and
 
 ---
 
+### Owner idle-session timing
+
+Run `php artisan test tests/Feature/OwnerSessionTimingTest.php` on SQLite and through the MySQL CI job, and `npm run test:browser -- tests/browser/session-timing.spec.mjs` against the built assets. The PHP suite freezes server time and exercises real database sessions, enforcement at the deadline, independent lock contention and strict CSRF matching. The browser suite uses isolated, cached file-session configuration with a one-minute lifetime. It checks keyboard, focus, draft preservation, real expiry, network failure, concurrent tabs and axe. [ADR-0007](decisions/ADR-0007-owner-idle-session-extension.md) · [Independent manual M8](audits/P05_05_MANUAL_WALKTHROUGH.md#m8--idle-session-and-recovery)
+
 ## 3. Evidence Protocol
 
 | Date | Commit / Branch | Test Command | Result | Evidence Notes |

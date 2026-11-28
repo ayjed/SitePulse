@@ -2,6 +2,9 @@ name: Deployment Rehearsal
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'codex/phase-05-deployment-rehearsal'
 
 permissions:
   contents: read
@@ -13,6 +16,7 @@ concurrency:
 jobs:
   sqlite-staging-rehearsal:
     name: Staging Rehearsal / PHP 8.4 / SQLite
+    if: github.repository == 'ayjed/SitePulse'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -721,6 +725,7 @@ jobs:
 
   mysql-recovery-rehearsal:
     name: Staging Recovery / PHP 8.3 / MySQL 8.0
+    if: github.repository == 'ayjed/SitePulse'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

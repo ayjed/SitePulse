@@ -21,6 +21,7 @@ final class SmtpTestCertificate
             $openssl = $directory.'/openssl.cnf';
             $config = <<<CONF
                 [req]
+                default_bits = 2048
                 distinguished_name = dn
                 [dn]
                 [ca]
@@ -35,7 +36,13 @@ final class SmtpTestCertificate
             if (file_put_contents($openssl, $config) === false) {
                 throw new RuntimeException('Could not write the SMTP fixture certificate configuration.');
             }
-            $options = ['config' => $openssl, 'private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'digest_alg' => 'sha256'];
+            $options = [
+                'config' => $openssl,
+                'private_key_bits' => 2048,
+                'private_key_type' => OPENSSL_KEYTYPE_EC,
+                'curve_name' => 'prime256v1',
+                'digest_alg' => 'sha256',
+            ];
             $caKey = openssl_pkey_new($options);
             $key = openssl_pkey_new($options);
             if ($caKey === false || $key === false) {

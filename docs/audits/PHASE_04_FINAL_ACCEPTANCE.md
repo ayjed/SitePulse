@@ -120,7 +120,7 @@ Locked dependencies and dependency install-script policy are unchanged. The reso
 | Vite production build | Passed, 61 modules transformed. |
 | Local Chromium with two workers | 17 passed in 2.3 minutes. |
 
-The draft PR records the exact-head CI evidence from all four required jobs.
+The first draft CI at `c75096301967fd501548921f36bbba4fd973473f` exposed two Linux fixture issues. Both PHP 8.3 jobs reported 14 failures and 434 passes when OpenSSL rejected a missing key-length default before any SMTP exchange. The fixture now supplies the existing HTTPS fixture's explicit PHP key-length option and OpenSSL default and keeps the EC curve. PHP 8.4 / SQLite recorded 447 passes and one failure because the server reported its side of a TLS handshake as active before the client closed without sending an envelope. The negative cases now assert the actual security outcome across both server-side handshake results: the client reports failure, the event remains unsent and the server sees zero envelope commands. The draft PR records replacement-head CI. [Initial CI evidence](https://github.com/ayjed/SitePulse/actions/runs/46171184678)
 
 ## 9. Acceptance and Phase 05 readiness
 

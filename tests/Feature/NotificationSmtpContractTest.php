@@ -323,7 +323,7 @@ test('sends the SMTP envelope only after authenticated TLS and rejects invalid c
     $output = $fixture->getOutput();
 
     expect($fixture->getExitCode())->toBe(0)
-        ->and($output)->toContain($milestone)
+        ->and($output)->toMatch($milestone)
         ->and($output)->not->toContain('PLAINTEXT_ENVELOPE')
         ->and($result['sent'])->toBe($accepted ? 1 : 0)
         ->and($event->refresh()->is_success)->toBe($accepted);
@@ -336,12 +336,12 @@ test('sends the SMTP envelope only after authenticated TLS and rejects invalid c
             ->and($event->error_message)->toBe(NotificationDispatcher::SMTP_UNCONFIRMED);
     }
 })->with([
-    'matching implicit TLS' => ['accept', 'implicit', 'trusted', 'TLS_ACTIVE', true],
-    'matching mandatory STARTTLS' => ['accept', 'starttls', 'trusted', 'TLS_ACTIVE', true],
-    'untrusted implicit TLS leaf' => ['accept', 'implicit', 'untrusted', 'TLS_REJECTED', false],
-    'STARTTLS host mismatch' => ['accept', 'starttls', 'mismatch', 'TLS_REJECTED', false],
-    'expired implicit TLS leaf' => ['accept', 'implicit', 'expired', 'TLS_REJECTED', false],
-    'mandatory STARTTLS unavailable' => ['no-starttls', 'starttls', 'trusted', 'STARTTLS_UNAVAILABLE', false],
+    'matching implicit TLS' => ['accept', 'implicit', 'trusted', '/^TLS_ACTIVE\r?$/m', true],
+    'matching mandatory STARTTLS' => ['accept', 'starttls', 'trusted', '/^TLS_ACTIVE\r?$/m', true],
+    'untrusted implicit TLS leaf' => ['accept', 'implicit', 'untrusted', '/^TLS_(?:ACTIVE|REJECTED)\r?$/m', false],
+    'STARTTLS host mismatch' => ['accept', 'starttls', 'mismatch', '/^TLS_(?:ACTIVE|REJECTED)\r?$/m', false],
+    'expired implicit TLS leaf' => ['accept', 'implicit', 'expired', '/^TLS_(?:ACTIVE|REJECTED)\r?$/m', false],
+    'mandatory STARTTLS unavailable' => ['no-starttls', 'starttls', 'trusted', '/^STARTTLS_UNAVAILABLE\r?$/m', false],
 ]);
 
 test('recovers an acknowledged SMTP send after an injected pre-commit database failure', function () {

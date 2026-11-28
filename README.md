@@ -80,7 +80,7 @@ Before deploying to production, configure `.env` with:
 - Point the web server at `public/`, route application requests through `public/index.php`, and limit write access to application runtime paths. Keep monitoring, alert dispatch, scheduled notifications and pruning opt-ins off until the deployment rehearsal has verified each feature.
 - External alerts require `MAIL_MAILER=smtp`, verified implicit TLS or mandatory STARTTLS, and a valid `MAIL_FROM_ADDRESS`. The effective socket inactivity timeout is 1–5 seconds, including with `MAIL_URL`. [Production mail configuration](docs/HOSTING_REQUIREMENTS.md#37-email-delivery-requirements)
 
-See [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) and [SECURITY.md](docs/SECURITY.md) for full details.
+See [DEPLOYMENT.md](docs/DEPLOYMENT.md) (operator runbook), [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md), and [SECURITY.md](docs/SECURITY.md) for full details. Note that `php artisan config:cache`, `view:cache`, and `event:cache` are supported in production, while `php artisan route:cache` is currently unsupported because `routes/web.php` defines `/` with a Closure.
 
 ## Planning & governance documents
 1. [PROJECT_RULES.md](PROJECT_RULES.md)

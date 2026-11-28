@@ -1,0 +1,253 @@
+# SitePulse Operator Deployment Runbook
+
+**Status:** P05-02 Operational Runbook (Phase 05 — IN PROGRESS)  
+**Scope:** Self-hosted deployment on compatible PHP `8.3` / `8.4` environments with SQLite (WAL) or MySQL `8.0`.
+
+> Always distinguish local/CI rehearsal evidence from verified deployment on your exact production host or provider. Do not enable scheduled monitoring, alerts, or pruning until deployment, backups, and mail configuration have been verified on the target host.
+
+---
+
+## 1. Predeployment Checklist
+
+- Confirm **PHP 8.3 or 8.4** (both CLI and web SAPI) with all required extensions: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `session`, `tokenizer`, `xml`, plus `pdo_sqlite` (default) or `pdo_mysql` (MySQL 8.0).
+- Confirm **Composer 2.7+** (unless deploying a pre-built release package) and build-host **Node.js `^20.19.0 || >=22.12.0` + npm** for asset compilation.
+- Confirm direct outbound HTTP/HTTPS connectivity (ports `80`, `443`, `8080`, `8443`), DNS resolution, and an up-to-date CA bundle (`curl` and PHP OpenSSL).
+- Confirm **1-minute system cron** access running PHP CLI as an identity aligned with web-SAPI write permissions on `storage/`, `bootstrap/cache/`, and `database/` (for SQLite WAL).
+- Verify whether your host enforces OS application-control policies (see [Windows Smart App Control note](HOSTING_REQUIREMENTS.md#33-development-workstation-caveat-windows-smart-app-control)).
+
+---
+
+## 2. Installation & Frontend Asset Preparation
+
+Production deployments MUST exclude development/testing packages (`pestphp/pest`, `mockery`, `faker`, `pint`, `pail`):
+
+```bash
+# On the build host / CI (Node.js required):
+npm ci --no-fund
+npm run build
+
+# On the target host:
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+composer check-platform-reqs --no-dev --lock
+```
+
+Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first.
+
+---
+
+## 3. Web-Server Configuration Requirements
+
+- Set the web server **DocumentRoot / root** strictly to `<app-root>/public` — never the repository root.
+- Route non-static requests to `public/index.php`.
+- Block direct HTTP access to dotfiles (`.env`, `.git/`), `storage/`, `database/`, `bootstrap/`, `composer.*`, and `vendor/`.
+- Ensure HTTPS terminates cleanly at the web server or reverse proxy so Laravel receives HTTPS scheme context (`HTTPS=on` or trusted proxy `X-Forwarded-Proto: https`).
+
+**Nginx FastCGI reference pattern** (adapt socket/port and TLS paths to your host):
+
+```nginx
+server {
+    listen 443 ssl;
+    root /var/www/sitepulse/public;
+    index index.php;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /index.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param HTTPS on;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+    }
+
+    location ~ /\.(?!well-known).* { deny all; }
+    location ~ \.php$ { return 404; }
+}
+```
+
+**Apache `2.4+` reference notes:** Point `DocumentRoot` to `/var/www/sitepulse/public` with `AllowOverride All` (to honor [public/.htaccess](../public/.htaccess)) and `mod_rewrite` + `mod_ssl` enabled.
+
+> Refer to [Section 13](#13-verified-versus-unverified-hosting-environments) before assuming compatibility with a specific commercial host, Apache configuration, or shared-hosting panel.
+
+---
+
+## 4. SQLite & MySQL Configuration
+
+### SQLite (Default)
+- `config/database.php` defaults to `journal_mode=wal`, `busy_timeout=5000` ms, `synchronous=normal`, `foreign_key_constraints=true`, and `transaction_mode=DEFERRED`.
+- Create `database/` writable by **both** the web SAPI user and the cron CLI user so SQLite `-wal` and `-shm` sidecar files can be created and updated without `SQLITE_BUSY` errors.
+
+### MySQL 8.0
+- Create a dedicated InnoDB schema (`utf8mb4` / `utf8mb4_unicode_ci`) and a **schema-scoped** user (grant privileges only on that schema; avoid global `SUPER` / root accounts).
+- Set `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT=3306`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
+- MariaDB and managed external MySQL services are outside verified MySQL 8.0 CI coverage until tested independently.
+
+---
+
+## 5. Production Security Settings & Caching
+
+Set mandatory production values in `.env` before generating caches:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://status.example.com
+LOG_LEVEL=warning
+SESSION_SECURE_COOKIE=true
+```
+
+1. **Generate `APP_KEY` once** in a fresh `.env` (via `php -r 'require "vendor/autoload.php"; exit(\App\Support\EnvironmentSetup::prepare(getcwd()));'` or `php artisan key:generate --force` before any user/monitor data exists) and store an encrypted backup copy offline. Never rotate `APP_KEY` casually on a live install — existing encrypted payloads/sessions become unreadable.
+2. **Restrict permissions (POSIX hosts):**
+   ```bash
+   chmod 0600 .env
+   chmod 0750 storage bootstrap/cache database
+   chmod 0640 database/database.sqlite   # SQLite only; match group to shared web/CLI group
+   ```
+   On Windows hosts, configure restrictive NTFS ACLs (remove broad `Everyone` / `Users` write grants) because PHP `chmod()` does not enforce POSIX modes.
+3. **Build supported caches** after editing `.env`:
+   ```bash
+   php artisan config:cache
+   php artisan view:cache
+   php artisan event:cache
+   ```
+   > **Important:** `php artisan route:cache` currently **fails** because `routes/web.php` defines `/` as a Closure (`Unable to prepare route [/] for serialization. Uses Closure.`). Do **not** include `route:cache` in automated deploy scripts until `/` is converted to a controller/view route in an authorized change.
+
+---
+
+## 6. Database Migration & Owner Provisioning
+
+```bash
+php artisan migrate --force --no-interaction
+php artisan sitepulse:create-owner --name="Site Owner" --email="owner@example.com" --password-stdin
+```
+
+- Passwords must be 12–72 characters with uppercase, lowercase, digits, and symbols (`bcrypt`, `BCRYPT_ROUNDS=12`).
+- `php artisan db:seed` intentionally seeds **zero** users.
+- Verify `/up` returns HTTP `200`, sign in over `https://`, verify the session cookie has `Secure`, `HttpOnly`, and `SameSite=Lax`, create/view a test monitor or check empty dashboard, and confirm unauthenticated requests to `/dashboard` redirect to `/login`.
+
+---
+
+## 7. Backup & Restore
+
+### SQLite (WAL-Safe Procedure)
+Never copy `database/database.sqlite` alone while processes are running: uncheckpointed frames in `-wal` will be omitted, corrupting point-in-time state. Use one of:
+- `sqlite3 database/database.sqlite ".backup '/secure/backups/sitepulse-$(date -u +%F).sqlite'"`, **or**
+- PHP PDO `VACUUM INTO`:
+  ```bash
+  php -r '$p = new PDO("sqlite:" . realpath("database/database.sqlite")); $p->exec("VACUUM INTO " . $p->quote("/secure/backups/sitepulse.sqlite"));'
+  ```
+
+Verify every backup (`PRAGMA integrity_check;` must return `ok`) and test restoring into an independent staging path alongside the matching `APP_KEY`.
+
+### MySQL 8.0
+```bash
+mysqldump --single-transaction --routines --triggers --no-tablespaces -h 127.0.0.1 -u <user> -p <schema> > sitepulse-backup.sql
+```
+Verify restore into a clean schema (`mysql ... < restored_schema < sitepulse-backup.sql`), confirm `php artisan migrate --force` is a no-op (`Nothing to migrate`), and check row counts (`users`, `monitors`, `check_results`, `incidents`, `incident_notifications`).
+
+### Recovering from a Stale Config Cache
+If restored files or `.env` point to a new path or database and Laravel continues targeting the old path, a stale `bootstrap/cache/config.php` is active:
+```bash
+php artisan config:clear
+php artisan config:cache
+```
+
+---
+
+## 8. Scheduler Configuration
+
+Install a 1-minute cron entry using the same PHP binary/INI and filesystem permissions as the application:
+
+```cron
+* * * * * /usr/bin/php /var/www/sitepulse/artisan schedule:run >> /dev/null 2>&1
+```
+
+Registered schedules ([routes/console.php](../routes/console.php)):
+- `sitepulse:check-monitors`: every minute (`withoutOverlapping(10)`), gated by `SITEPULSE_SCHEDULED_CHECKS_ENABLED=true`.
+- `sitepulse:dispatch-notifications`: every minute (`withoutOverlapping(10)`), gated by `SITEPULSE_ALERTS_ENABLED=true` **and** `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true`.
+- `sitepulse:prune-checks`: daily (`withoutOverlapping(30)`), gated by `SITEPULSE_PRUNE_CHECKS_ENABLED=true`.
+
+`schedule:list` shows all commands regardless of opt-in flags; `schedule:run` skips commands whose opt-in flags resolve to `false` in `config/sitepulse.php` / cached config.
+
+---
+
+## 9. SMTP Configuration
+
+Alert delivery requires `MAIL_MAILER=smtp` with **implicit TLS** (`smtps`) or **mandatory STARTTLS** (`smtp` + `MAIL_REQUIRE_TLS=true`) and valid peer certificate + hostname matching (`BoundedSmtpMailManager`):
+
+```dotenv
+MAIL_MAILER=smtp
+MAIL_SCHEME=smtps              # OR: MAIL_SCHEME=smtp with MAIL_REQUIRE_TLS=true
+MAIL_REQUIRE_TLS=true
+MAIL_HOST=smtp.provider.example
+MAIL_PORT=465                  # 465 (smtps) or 587 (starttls)
+MAIL_USERNAME=provider-user
+MAIL_PASSWORD=provider-secret
+MAIL_TIMEOUT=5                 # Clamped cleanly to 1-5 seconds even if higher
+MAIL_FROM_ADDRESS=alerts@example.com
+```
+
+- Rebuild config cache after any change (`php artisan config:cache`).
+- Plaintext relays, opportunistic STARTTLS, disabled verification flags (`verify_peer=false`), conflicting `MAIL_URL` vs `MAIL_SCHEME` declarations, and global `mail.to` overrides fail closed prior to claiming outbox rows.
+- Retry policy remains bounded (3 default attempts with 60s/120s backoff; 5xx permanent; 4xx/ambiguous acceptance retried — see [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md)).
+
+---
+
+## 10. Operational Opt-Ins
+
+All automation defaults to disabled (`false`). Enable step by step only after verifying web, DB, cron, and SMTP:
+1. `SITEPULSE_SCHEDULED_CHECKS_ENABLED=true`
+2. `SITEPULSE_ALERTS_ENABLED=true` (enables manual `sitepulse:dispatch-notifications` runs)
+3. `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true` (enables 1-minute scheduler dispatch)
+4. `SITEPULSE_PRUNE_CHECKS_ENABLED=true` (enables daily pruning beyond `SITEPULSE_HISTORY_RETENTION_DAYS=30`)
+
+Run `php artisan config:cache` after each `.env` change.
+
+---
+
+## 11. Upgrade & Rollback
+
+### Safe Redeployment / Upgrade
+1. Take a verified SQLite WAL-safe or MySQL backup and confirm `.env` (`APP_KEY`) backup exists.
+2. Enable maintenance mode: `php artisan down` (returns HTTP `503`).
+3. Deploy updated source, run `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`, and sync matching `public/build/` assets.
+4. Run `php artisan migrate --force --no-interaction`.
+5. Clear stale caches and rebuild supported caches:
+   ```bash
+   php artisan optimize:clear
+   php artisan config:cache
+   php artisan view:cache
+   php artisan event:cache
+   ```
+6. Resume traffic: `php artisan up`, then run an authenticated `/up` + `/login` + `/dashboard` smoke test.
+
+### Rollback
+- **Application rollback:** Put site in maintenance (`php artisan down`), restore the prior release directory + matching `public/build/` + `.env` (`APP_KEY` preserved), run `php artisan optimize:clear && php artisan config:cache && php artisan view:cache`, then `php artisan up`.
+- **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
+
+---
+
+## 12. Troubleshooting
+
+| Symptom | Likely Cause & Resolution |
+|---|---|
+| `could not find driver` (`pdo_sqlite`) on Windows | Windows Smart App Control blocked unsigned `php_pdo_sqlite.dll` (`windows.php.net`). Do **not** disable SAC; use Linux/WSL2/Docker or a code-signed PHP runtime ([HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md#33-development-workstation-caveat-windows-smart-app-control)). |
+| `Unable to prepare route [/] for serialization` | Expected on `php artisan route:cache` due to Closure route `/` in `routes/web.php`. Use `config:cache`, `view:cache`, `event:cache` instead. |
+| Restored instance still reads old DB path or old SMTP config | Stale `bootstrap/cache/config.php`. Run `php artisan config:clear && php artisan config:cache`. |
+| `Notification dispatch aborted after a database error.` | `dispatch-notifications` encountered a DB connection/query error (`APP_DEBUG=false` suppresses raw paths). Check `storage/logs/laravel.log` and DB connectivity/permissions. |
+| `Skipped notification dispatch: valid SMTP configuration is required.` | `MAIL_MAILER` is `log`/`array`, `MAIL_REQUIRE_TLS` is missing for `smtp`, or `MAIL_URL` conflicts with `MAIL_SCHEME`. Fix `.env` and rebuild `config:cache`. |
+| `schedule:run` prints `No scheduled commands are ready to run` | Expected while `SITEPULSE_*_ENABLED` flags remain `false` (or outside daily window for `prune-checks`). Check `config:cache` values via `php artisan config:show sitepulse`. |
+
+---
+
+## 13. Verified Versus Unverified Hosting Environments
+
+| Environment | Current Evidence | Status |
+|---|---|---|
+| GitHub Actions `ubuntu-latest` — PHP `8.4` & `8.3` / SQLite WAL | Installation, full suite, Chromium E2E (`ci.yml`) + P05-02 production-style rehearsal (`deployment-rehearsal.yml`) | **CI-rehearsed** (not commercial provider parity) |
+| GitHub Actions `ubuntu-latest` — PHP `8.3` / MySQL `8.0` container | Full migrations, compatibility suite (`ci.yml`) + isolated `mysqldump`/restore rehearsal (`deployment-rehearsal.yml`) | **CI-rehearsed** (container service only) |
+| Local Windows `PHP 8.4.28` / SQLite (`Smart App Control`) | P05-01 smoke succeeded earlier; P05-02 staging blocked on `php_pdo_sqlite.dll` by SAC Event `3033`/`3077`/`3118` | **Blocked under current Windows SAC policy** |
+| Local Windows Apache `2.4.58` HTTPS probe | Static/PHP probe reached `200 OK`; full SitePulse Laravel rehearsal blocked downstream by `pdo_sqlite` SAC block | **Not completed for SitePulse** |
+| Production Nginx / Apache Linux VPS, Docker, cPanel, CloudLinux, Plesk | Documented reference guidance only | **Unverified until host rehearsal** |
+| Shared hosts without 1-min cron / CLI / direct outbound TCP / MariaDB | Incompatible or unverified | **Unsupported / unverified** |

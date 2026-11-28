@@ -95,8 +95,10 @@ Shared hosting compatibility is an **engineering target** that requires empirica
   - `APP_ENV=production` and `APP_DEBUG=false` (`.env.example` enables `APP_DEBUG=true` for local debugging only).
   - `APP_URL=https://...` served exclusively over HTTPS.
   - `SESSION_SECURE_COOKIE=true`. The example uses `false` for local HTTP only.
+  - Install production dependencies with `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader` and deploy matching `public/build/` assets cleanly ([Deployment runbook](DEPLOYMENT.md)).
+  - Use `php artisan config:cache`, `view:cache`, and `event:cache` after configuration updates; `route:cache` is currently unsupported because `routes/web.php` registers `/` via a Closure.
   - Generate the application key once, store it securely and preserve it across deployments. Protect database credentials, configuration cache and logs. Rebuild the config cache after changes.
-  - Plan and test restore of the database, application key and required configuration. Use an SQLite-aware backup or stop writes and account for WAL before taking a file copy. For MySQL, rehearse schema and data restore into an isolated database. Keep backups access-controlled.
+  - Plan and test restore of the database, application key and required configuration. Use a SQLite WAL-safe backup (`sqlite3 ... ".backup ..."` or `VACUUM INTO`) rather than copying an active database file alone. For MySQL 8.0, rehearse `mysqldump --single-transaction` and restore into an isolated schema. Keep backups access-controlled.
 
 ---
 

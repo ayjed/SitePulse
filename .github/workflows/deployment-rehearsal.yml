@@ -331,8 +331,17 @@ jobs:
               assert st_forged == 419
               st_post, hdr_p, _ = http_req(op, f"{base_url}/login", "POST", {"_token": csrf, "email": email, "password": password})
               assert st_post == 302 and hdr_p.get("Location", "").endswith("/dashboard"), f"POST /login -> {st_post} {hdr_p.get('Location')}"
-              cookies = [{"name": c.name, "secure": bool(c.secure), "httponly": "HttpOnly" in (c._rest or {})} for c in cj]
-              assert any(c["secure"] and c["httponly"] for c in cookies), f"Missing Secure/HttpOnly cookie: {cookies}"
+              cookies = [
+                  {
+                      "name": c.name,
+                      "secure": bool(c.secure),
+                      "httponly": any(k.lower() == "httponly" for k in (c._rest or {})),
+                      "samesite": next((v for k, v in (c._rest or {}).items() if k.lower() == "samesite"), None),
+                  }
+                  for c in cj
+              ]
+              session_cookie = next((c for c in cookies if c["name"] == "sitepulse-session"), None)
+              assert session_cookie and session_cookie["secure"] and session_cookie["httponly"], f"Missing Secure/HttpOnly session cookie: {cookies}"
               st_dash, hdr_dash, body_dash = http_req(op, f"{base_url}/dashboard")
               assert st_dash == 200
               sec_hdrs = {k: hdr_dash.get(k) for k in ["Cache-Control", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Content-Security-Policy"] if hdr_dash.get(k)}
@@ -375,7 +384,8 @@ jobs:
               return {
                   "up": st_up, "unauth_redirect": st_unauth, "login": st_lg,
                   "assets_loaded": len(assets), "forged_csrf": st_forged,
-                  "secure_httponly_cookie": any(c["secure"] and c["httponly"] for c in cookies),
+                  "secure_httponly_cookie": bool(session_cookie and session_cookie["secure"] and session_cookie["httponly"]),
+                  "session_cookie_flags": session_cookie,
                   "dashboard": st_dash, "security_headers": sec_hdrs,
                   "created_monitor_id": created_id, "logout_redirect_back": st_after,
               }

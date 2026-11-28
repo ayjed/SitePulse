@@ -608,7 +608,7 @@ jobs:
                               'mail.from.address' => 'alerts@example.test',
                           ]);
                           $n = App\\Models\\IncidentNotification::query()->first();
-                          $n->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::PENDING, 'attempts' => 0, 'next_retry_at' => null, 'sent_at' => null, 'claim_token' => null, 'last_error' => null]);
+                          $n->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::PENDING, 'attempts' => 0, 'claimed_at' => null, 'claim_token' => null, 'next_attempt_at' => null, 'sent_at' => null, 'is_success' => false, 'error_message' => null, 'error_summary' => null]);
                           $mgr = app(App\\Support\\Notifications\\BoundedSmtpMailManager::class);
                           if ({json.dumps(ca_arg)} !== '') {{
                               $s = $mgr->mailer('smtp')->getSymfonyTransport()->getStream();
@@ -619,7 +619,7 @@ jobs:
                           $res = app(App\\Support\\Notifications\\NotificationDispatcher::class)->dispatchPending();
                           $mgr->purge('smtp');
                           $n->refresh();
-                          echo json_encode(['sent' => $res['sent'], 'failed' => $res['failed'], 'status' => $n->delivery_status->value, 'attempts' => $n->attempts, 'has_retry' => $n->next_retry_at !== null]);
+                          echo json_encode(['sent' => $res['sent'], 'failed' => $res['failed'], 'status' => $n->delivery_status->value, 'attempts' => $n->attempts, 'has_retry' => $n->next_attempt_at !== null]);
                       """)
                       res_json = json.loads(run(["php", "-r", code], stage_dir).stdout.strip().splitlines()[-1])
                       p.wait(timeout=8)
@@ -645,7 +645,7 @@ jobs:
               smtp_res["conflicting_scheme_rejected_exit"] = run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); app(App\\Support\\Notifications\\BoundedSmtpMailManager::class)->mailer('smtp');"], stage_dir, check=False).returncode
 
               update_env(os.path.join(stage_dir, ".env"), {"MAIL_MAILER": "log", "MAIL_SCHEME": "null", "MAIL_URL": "", "MAIL_PORT": "2525", "MAIL_TIMEOUT": "5", "SITEPULSE_ALERTS_ENABLED": "false"})
-              run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); App\\Models\\IncidentNotification::query()->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::SENT, 'attempts' => 1, 'next_retry_at' => null, 'last_error' => null]);"], stage_dir)
+              run(["php", "-r", "require 'vendor/autoload.php'; $a=require 'bootstrap/app.php'; $a->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); App\\Models\\IncidentNotification::query()->update(['delivery_status' => App\\Enums\\NotificationDeliveryStatus::SENT, 'attempts' => 1, 'claimed_at' => null, 'claim_token' => null, 'next_attempt_at' => null, 'sent_at' => now('UTC'), 'is_success' => true, 'error_message' => null, 'error_summary' => null]);"], stage_dir)
               run(["php", "artisan", "config:cache"], stage_dir)
               report["stage_f_smtp"] = smtp_res
 

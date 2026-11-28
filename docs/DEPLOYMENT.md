@@ -105,13 +105,14 @@ SESSION_SECURE_COOKIE=true
    chmod 0640 database/database.sqlite   # SQLite only; match group to shared web/CLI group
    ```
    On Windows hosts, configure restrictive NTFS ACLs (remove broad `Everyone` / `Users` write grants) because PHP `chmod()` does not enforce POSIX modes.
-3. **Build supported caches** after editing `.env`:
+3. **Build production caches** after editing `.env`:
    ```bash
    php artisan config:cache
+   php artisan route:cache
    php artisan view:cache
    php artisan event:cache
    ```
-   > **Important:** `php artisan route:cache` currently **fails** because `routes/web.php` defines `/` as a Closure (`Unable to prepare route [/] for serialization. Uses Closure.`). Do **not** include `route:cache` in automated deploy scripts until `/` is converted to a controller/view route in an authorized change.
+   > **Note:** Clear caches cleanly (`php artisan optimize:clear`) before rebuilding whenever `.env`, routes, or filesystem paths change.
 
 ---
 
@@ -213,17 +214,18 @@ Run `php artisan config:cache` after each `.env` change.
 2. Enable maintenance mode: `php artisan down` (returns HTTP `503`).
 3. Deploy updated source, run `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`, and sync matching `public/build/` assets.
 4. Run `php artisan migrate --force --no-interaction`.
-5. Clear stale caches and rebuild supported caches:
+5. Clear stale caches and rebuild production caches:
    ```bash
    php artisan optimize:clear
    php artisan config:cache
+   php artisan route:cache
    php artisan view:cache
    php artisan event:cache
    ```
 6. Resume traffic: `php artisan up`, then run an authenticated `/up` + `/login` + `/dashboard` smoke test.
 
 ### Rollback
-- **Application rollback:** Put site in maintenance (`php artisan down`), restore the prior release directory + matching `public/build/` + `.env` (`APP_KEY` preserved), run `php artisan optimize:clear && php artisan config:cache && php artisan view:cache`, then `php artisan up`.
+- **Application rollback:** Put site in maintenance (`php artisan down`), restore the prior release directory + matching `public/build/` + `.env` (`APP_KEY` preserved), run `php artisan optimize:clear && php artisan config:cache && php artisan route:cache && php artisan view:cache`, then `php artisan up`.
 - **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
 
 ---
@@ -233,7 +235,6 @@ Run `php artisan config:cache` after each `.env` change.
 | Symptom | Likely Cause & Resolution |
 |---|---|
 | `could not find driver` (`pdo_sqlite`) on Windows | Windows Smart App Control blocked unsigned `php_pdo_sqlite.dll` (`windows.php.net`). Do **not** disable SAC; use Linux/WSL2/Docker or a code-signed PHP runtime ([HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md#33-development-workstation-caveat-windows-smart-app-control)). |
-| `Unable to prepare route [/] for serialization` | Expected on `php artisan route:cache` due to Closure route `/` in `routes/web.php`. Use `config:cache`, `view:cache`, `event:cache` instead. |
 | Restored instance still reads old DB path or old SMTP config | Stale `bootstrap/cache/config.php`. Run `php artisan config:clear && php artisan config:cache`. |
 | `Notification dispatch aborted after a database error.` | `dispatch-notifications` encountered a DB connection/query error (`APP_DEBUG=false` suppresses raw paths). Check `storage/logs/laravel.log` and DB connectivity/permissions. |
 | `Skipped notification dispatch: valid SMTP configuration is required.` | `MAIL_MAILER` is `log`/`array`, `MAIL_REQUIRE_TLS` is missing for `smtp`, or `MAIL_URL` conflicts with `MAIL_SCHEME`. Fix `.env` and rebuild `config:cache`. |

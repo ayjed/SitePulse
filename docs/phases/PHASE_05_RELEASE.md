@@ -1,8 +1,8 @@
 # Phase 05 — Packaging and Public Release
 
-**Status** IN PROGRESS. P05-01 installation verification is in review.
+**Status** IN PROGRESS. P05-01 merged via PR #20 (`979f00acdf49e7c856e69750fa2f75a5eed4933e`); P05-02 deployment rehearsal is in review.
 
-[P05-01 installation verification](../audits/P05_01_INSTALLATION_VERIFICATION.md)
+[P05-01 installation verification](../audits/P05_01_INSTALLATION_VERIFICATION.md) · [P05-02 deployment rehearsal](../audits/P05_02_DEPLOYMENT_REHEARSAL.md) · [Operator deployment runbook](../DEPLOYMENT.md)
 
 ## Scope
 - [ ] Verify install on specified PHP hosting environment(s).
@@ -18,8 +18,8 @@ Phase 04 approval is effective. P05-01 is authorized. The maintainer reviews eac
 
 | Task | Scope and dependencies | Evidence and acceptance | Maintainer decision |
 |---|---|---|---|
-| P05-01 — Fresh installation and hosting verification | Begin from approved Phase 04 main. Install locked dependencies and verify application startup, SQLite, and available MySQL evidence. | Reproducible installation, working owner flow, restart persistence, checks and a scoped hosting matrix. | Review installation evidence and decide whether P05-02 may start. |
-| P05-02 — Deployment rehearsal and production configuration | Requires P05-01 review and a named isolated staging target. Rehearse deploy, TLS, scheduler, SMTP, logging and backups. | Record web and CLI parity, restore results and secure opt-in behavior on the target host. | Authorize staging target and approve demonstrated deployment scope. |
+| P05-01 — Fresh installation and hosting verification | Begin from approved Phase 04 main. Install locked dependencies and verify application startup, SQLite, and available MySQL evidence. | Reproducible installation, working owner flow, restart persistence, checks and a scoped hosting matrix. | **Accepted** — PR #20 squash-merged at `979f00acdf49e7c856e69750fa2f75a5eed4933e` (CI `46173107169`, `46174976532`). |
+| P05-02 — Deployment rehearsal and production configuration | Requires P05-01 review and a named isolated staging target. Rehearse deploy, TLS, scheduler, SMTP, logging and backups. | Record web and CLI parity, restore results and secure opt-in behavior on the target host. | **In review** — Local Windows blocked on `pdo_sqlite` by SAC; Ubuntu CI SQLite/Nginx + MySQL `8.0.46` rehearsal passed (`46177849505`). |
 | P05-03 — Documentation, licensing and contribution readiness | Use P05-02 evidence for accurate operator docs, troubleshooting and security reporting. | Reproduce documentation commands and review license, contribution and reporting materials. | Choose license and approve public support and disclosure policies. |
 | P05-04 — Demo, screenshots, repository presentation and sponsorship readiness | Use a stable UI and synthetic data following documentation review. | Review safe demo assets, accurate repository claims and any funding configuration. | Approve public assets and decide whether sponsorship is appropriate. |
 | P05-05 — Mandatory accessibility release verification | Run the gate below on a pinned candidate and retest fixes. | Complete criterion-by-criterion evidence and required manual and assistive-technology checks. | Explicitly approve closure of the gate for the candidate. |

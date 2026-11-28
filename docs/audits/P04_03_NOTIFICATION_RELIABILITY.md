@@ -65,3 +65,5 @@ Five new regression cases failed against the original implementation. After the 
 ## Acceptance prerequisites
 
 Review this evidence, the exact-head PHP 8.3 and 8.4 SQLite and MySQL 8.0 results, and the Chromium check before authorizing a merge. P04-04 requires a separate authorization and retains the complete security evidence, authentication/rate-limit review and FR-5/FR-6 reconciliation. The Phase 05 manual accessibility release gate remains open.
+
+The maintainer subsequently authorized P04-03 closeout, which completed through PR #18. The later requirement for authenticated TLS and its verification are recorded in the [Phase 04 final acceptance audit](PHASE_04_FINAL_ACCEPTANCE.md).

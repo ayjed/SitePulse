@@ -1,8 +1,9 @@
 <?php
 
 // Local-only SMTP fixture. STDOUT reports protocol milestones and never records envelope or message data.
-$scenario = $argv[1];
-$server = stream_socket_server('tcp://127.0.0.1:0');
+[, $scenario, $mode, $certPath] = $argv;
+$context = stream_context_create(['ssl' => ['local_cert' => $certPath]]);
+$server = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context);
 if ($server === false) {
     exit(1);
 }
@@ -35,6 +36,20 @@ if ($scenario === 'close') {
     exit;
 }
 
+function negotiateFixtureTls($client): bool
+{
+    $encrypted = @stream_socket_enable_crypto($client, true, STREAM_CRYPTO_METHOD_TLS_SERVER) === true;
+    echo $encrypted ? "TLS_ACTIVE\n" : "TLS_REJECTED\n";
+    fflush(STDOUT);
+
+    return $encrypted;
+}
+
+$encrypted = $mode === 'implicit' && negotiateFixtureTls($client);
+if ($mode === 'implicit' && ! $encrypted) {
+    exit;
+}
+
 fwrite($client, "220 smtp.fixture.test ESMTP\r\n");
 $readingData = false;
 while (($line = fgets($client)) !== false) {
@@ -56,6 +71,27 @@ while (($line = fgets($client)) !== false) {
 
     $command = strtoupper(strtok($line, " \r\n"));
     switch ($command) {
+        case 'EHLO':
+            if ($encrypted) {
+                fwrite($client, "250 smtp.fixture.test\r\n");
+            } elseif ($scenario === 'no-starttls') {
+                echo "STARTTLS_UNAVAILABLE\n";
+                fwrite($client, "250 smtp.fixture.test\r\n");
+            } else {
+                fwrite($client, "250-smtp.fixture.test\r\n250 STARTTLS\r\n");
+            }
+            break;
+        case 'STARTTLS':
+            fwrite($client, "220 Ready for TLS\r\n");
+            $encrypted = negotiateFixtureTls($client);
+            if (! $encrypted) {
+                exit;
+            }
+            break;
+        case 'MAIL':
+            echo $encrypted ? "ENCRYPTED_ENVELOPE\n" : "PLAINTEXT_ENVELOPE\n";
+            fwrite($client, "250 sender OK\r\n");
+            break;
         case 'RCPT':
             echo "RCPT_RECEIVED\n";
             $reply = match ($scenario) {

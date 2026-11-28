@@ -26,7 +26,9 @@ class BoundedSmtpMailManager extends MailManager
 
         $transport = $this->mailer('smtp')->getSymfonyTransport();
 
-        return $transport instanceof EsmtpTransport && $transport->getStream() instanceof SocketStream;
+        return $transport instanceof EsmtpTransport
+            && $transport->getStream() instanceof SocketStream
+            && ($transport->getStream()->isTLS() || $transport->isTlsRequired());
     }
 
     protected function getConfig(string $name)
@@ -45,18 +47,30 @@ class BoundedSmtpMailManager extends MailManager
             throw new InvalidArgumentException('SitePulse alerts require a valid SMTP configuration.');
         }
 
-        // Symfony disables certificate and hostname verification when this option resolves to false.
-        $verifyPeer = $config['verify_peer'] ?? true;
-        if ($verifyPeer !== '' && ! filter_var($verifyPeer, FILTER_VALIDATE_BOOLEAN)) {
-            throw new InvalidArgumentException('SMTP certificate and hostname verification must remain enabled.');
+        // Laravel merges query options last, so check the resolved scheme and the declared sources.
+        $declaredScheme = config('mail.mailers.smtp.scheme');
+        $scheme = $config['scheme'] ?? $urlScheme ?? 'smtp';
+        if (! in_array($scheme, ['smtp', 'smtps'], true)
+            || ($urlScheme !== null && ($scheme !== $urlScheme || ($declaredScheme !== null && $declaredScheme !== $urlScheme)))) {
+            throw new InvalidArgumentException('SMTP TLS schemes must agree.');
         }
 
-        // Laravel treats the URL scheme as the driver and merges query options last.
-        // SMTPS uses the SMTP factory with an explicit implicit-TLS scheme.
-        $config['transport'] = 'smtp';
-        if ($driver === 'smtps') {
-            $config['scheme'] = 'smtps';
+        foreach (['verify_peer', 'verify_peer_name'] as $option) {
+            if (isset($config[$option]) && ! filter_var($config[$option], FILTER_VALIDATE_BOOLEAN)) {
+                throw new InvalidArgumentException('SMTP certificate and hostname verification must remain enabled.');
+            }
         }
+
+        $requiresTls = filter_var($config['require_tls'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ((! $requiresTls && ($scheme === 'smtp' || isset($config['require_tls'])))
+            || ! filter_var($config['auto_tls'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            throw new InvalidArgumentException('SMTP requires implicit TLS or mandatory STARTTLS.');
+        }
+
+        // SMTPS shares the SMTP factory. Require encryption on the constructed transport in both modes.
+        $config['transport'] = 'smtp';
+        $config['scheme'] = $scheme;
+        $config['require_tls'] = true;
         $config['timeout'] = self::socketTimeout($config['timeout'] ?? null);
 
         return $config;

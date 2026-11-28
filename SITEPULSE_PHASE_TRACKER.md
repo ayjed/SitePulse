@@ -1,13 +1,13 @@
 # SitePulse Master Phase Tracker
 
 **Project:** SitePulse  
-**Current phase:** 04 — Alerts, TLS and hardening (P04-03 notification reliability)
+**Current phase** 04 — Alerts, TLS and hardening (P04-04 final acceptance in review)
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
 **Approved by:** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28)
 **Approval date:** 2026-11-28
 **Last reviewed:** 2026-11-28
 **Maintainer:** @ayjed  
-**Git tracking:** Branch `codex/phase-04-notification-reliability` (from `main` `ce41409`; `https://github.com/ayjed/SitePulse.git`)
+**Git tracking** Branch `audit/phase-04-final-acceptance` from `main` `9c2dade` ([remote](https://github.com/ayjed/SitePulse))
 
 ## Status legend
 - `NOT STARTED`: no work approved
@@ -24,7 +24,7 @@
 | 01 | Foundation and local development | APPROVED | clean scaffold, reproducible setup, tests/CI running |
 | 02 | HTTP monitor engine and persistence | APPROVED | scheduled checks, history, security tests (`68.92 MiB` 1-min SQLite storage exception accepted) |
 | 03 | Accessible dashboard | CONDITIONALLY APPROVED | Functional delivery accepted via PR #15 under [ADR-0005](docs/decisions/ADR-0005-phase-03-accessibility-release-gate.md). Full FR-7 verification remains open for Phase 05. |
-| 04 | Alerts, TLS checks, hardening | IN PROGRESS | alert deduplication, SSL checks, negative security tests |
+| 04 | Alerts, TLS checks, hardening | IN REVIEW | [Final acceptance evidence](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) awaits maintainer approval. |
 | 05 | Packaging, documentation, public release | NOT STARTED | install, license, docs, demo, and [mandatory FR-7 accessibility gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) |
 
 ## Current next actions
@@ -38,7 +38,8 @@
 - [x] Verify the authorized Chromium check was added to active `main` ruleset `28256290` alongside the three PHP checks, all from integration `15368`.
 - [x] Phase 04 P04-01: Maintainer accepted the [reconciliation](docs/audits/P04_01_REQUIREMENTS_RECONCILIATION.md); PR #16 squash-merged at `44f9d5132257a9269f216de1b9386defcf2de0db`.
 - [x] Phase 04 P04-02: Maintainer accepted the [TLS verification evidence](docs/audits/P04_02_TLS_VERIFICATION.md). PR #17 squash-merged at `ce41409203e0547b7c6811f7f207988d55a8a58d` after all four required checks passed in run `46165212083`.
-- [ ] Phase 04 P04-03: Review [notification reliability evidence](docs/audits/P04_03_NOTIFICATION_RELIABILITY.md) and the maintainer-approved [ADR-0004 amendment](docs/decisions/ADR-0004-incident-state-and-alerts.md), then separately authorize a merge. Local verification passed 421 PHP tests with 2,779 assertions and 17 Chromium tests. P04-04 awaits authorization.
+- [x] Phase 04 P04-03 closed through PR #18 at `9c2dadeb4c7bbe1d9e6b5f60e29ddb4e5a89fe1d`. The authorized replacement CI run `46169341112` passed all four jobs. [Notification reliability evidence](docs/audits/P04_03_NOTIFICATION_RELIABILITY.md)
+- [ ] Phase 04 P04-04 awaits review of the [final acceptance audit](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) and the authorized [authenticated SMTP policy](docs/decisions/ADR-0004-incident-state-and-alerts.md), followed by explicit maintainer approval. The complete local suite passed 448 PHP tests with 2,927 assertions and 17 Chromium tests.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.

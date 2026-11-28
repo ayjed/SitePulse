@@ -4,7 +4,7 @@
 **Date:** 2026-11-23  
 **Deciders:** Lead Architect, Maintainer (@ayjed)
 
-**Amended:** 2026-11-28, by maintainer authorization for P04-03. This amendment reconciles FR-6 and the Phase 04 exit criterion with the approved delivery contract.
+**Amended:** 2026-11-28, by maintainer authorization for P04-03 and P04-04. These amendments reconcile FR-6 with durable delivery and require authenticated SMTP transport.
 
 ## Context
 A monitoring system must provide actionable, trusted alerts. If an alert fires on every temporary network blip (false positives) or floods the user's inbox with repeat emails every minute during an outage (alert fatigue), the tool loses its utility.
@@ -45,6 +45,8 @@ Furthermore, SitePulse aims to run in environments without long-running queue wo
 5. **Timeout and fencing.** The resolved SMTP stream enforces 1–5 seconds of socket inactivity after DSN precedence. The dispatcher deadline limits new claims. DNS, multiple SMTP exchanges and any call already in flight can outlive that deadline or the claim timeout. Fencing protects database writes. It cannot retract a provider submission.
 
 6. **Recipients and stale warnings.** Resolve the current eligible owner from the monitor and validate the address server-side. Owner authorization and control of a mailbox are separate. A TLS warning must still match the monitor's HTTPS origin, warning cycle, verified expiry, current eligibility and queued owner address. Missing observations preserve the last verified state. A superseded warning ends without a retry or an acceptance marker. Monitor or owner state can change after the final read while an SMTP call is in flight.
+
+7. **Authenticated SMTP transport.** The maintainer authorized implicit TLS with SMTPS and mandatory STARTTLS with certificate and hostname verification. SitePulse checks the resolved configuration after Laravel applies `MAIL_URL` and before claims. Unsafe verification flags, plaintext or opportunistic SMTP, and conflicting TLS declarations are rejected. The same policy applies in every application environment. Tests add a disposable CA to the loopback test socket and use normal peer verification. Providers must offer one of the supported TLS modes and a chain trusted by PHP. [P04-04 acceptance](../audits/PHASE_04_FINAL_ACCEPTANCE.md)
 
 ## Consequences
 - Consecutive-check thresholds suppress transient flapping.

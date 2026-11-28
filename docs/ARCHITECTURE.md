@@ -119,7 +119,7 @@ The `SafeHttpClient` isolates and enforces:
 ### 2.4 Notification Subsystem
 - Queues state-transition and TLS-warning alert records atomically inside `CheckBatchPersister` transactions into `incident_notifications`, and dispatches emails strictly asynchronously from check execution via `php artisan sitepulse:dispatch-notifications` (`NotificationDispatcher`).
 - Records alerts with `UNIQUE(event_key)` and `UNIQUE(incident_id, type)`. The dispatcher validates the current owner and TLS warning identity, then checks its cryptographic claim token and version before SMTP and uses both to fence writes. Retryable failures have a due timestamp. A failed event without a retry timestamp is terminal.
-- The resolved SMTP socket inactivity timeout is 1–5 seconds after DSN overrides. The claim deadline limits new work, and the execution lock and stale-claim timeout do not cancel SMTP in progress. An acknowledged call can outlive its claim or lose its database acknowledgement and be retried. [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md)
+- The alert mailer requires peer-authenticated implicit TLS or mandatory STARTTLS and applies a 1–5 second socket inactivity timeout after DSN resolution. Invalid settings fail before claims. The claim deadline limits new work, and the execution lock and stale-claim timeout do not cancel SMTP in progress. An acknowledged call can outlive its claim or lose its database acknowledgement and be retried. [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md)
 - Unattended dispatch requires both `SITEPULSE_ALERTS_ENABLED=true` and `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true`. Both default to false.
 
 ### 2.5 Data Pruning Subsystem

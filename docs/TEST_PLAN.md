@@ -60,9 +60,9 @@ Automated tests executed against mock sockets and DNS fakes (no live public egre
 
 ### 2.3 Incident State Machine & Notification Suite (Phase 02 & Phase 04 Gate)
 - **STATE-01 (Flapping Suppression):** Alternating success $\to$ failure $\to$ success clears transient `PENDING_DOWN` back to `OPERATIONAL` with 0 incidents created and 0 alert emails sent.
-- **STATE-02 (Outage Confirmation):** $N = 2$ consecutive failures transitions monitor from `PENDING_DOWN` to `DOWN`, opens one persistent `Incident`, and dispatches one `'down'` alert email to the owner.
-- **STATE-03 (Prolonged Outage & Relapse Deduplication):** Ongoing failures while `DOWN` and flapping relapses (`DOWN -> PENDING_RECOVERY -> DOWN`) keep the same `Incident` open with 0 duplicate incidents and 0 extra emails.
-- **STATE-04 (Recovery Confirmation):** $M = 2$ consecutive successes transitions monitor from `DOWN` through `PENDING_RECOVERY` to `OPERATIONAL`, closes the open `Incident` with `duration_seconds`, and dispatches one `'recovery'` alert email.
+- **STATE-02 (Outage Confirmation).** Two consecutive failures reach `DOWN` and persist one incident and one eligible outage event.
+- **STATE-03 (Prolonged Outage & Relapse Deduplication).** Ongoing failures and flapping relapses keep the same incident open with zero duplicate durable events.
+- **STATE-04 (Recovery Confirmation).** Two consecutive successes reach `OPERATIONAL`, close the incident with `duration_seconds` and persist one eligible recovery event.
 - **STATE-05 (Idempotency Record):** Database unique constraints on `incidents(open_monitor_id)` and `incident_notifications(event_key)` + `(incident_id, type)` enforce single-open-incident and at-most-once alert event records across SQLite and MySQL while permitting historical resolved incidents and repeatable `NULL`-incident TLS warning cycles.
 
 ### 2.4 Browser Smoke & Accessibility Suite (Phase 03 Gate)
@@ -93,6 +93,10 @@ Use the exact release candidate and a synthetic owner fixture. Record the candid
 ### P04-02 TLS contract regression
 
 Run the metadata unit cases, SafeHttp security and loopback integration suites, and incident and notification feature cases. Verify initial-origin attribution, destination rejection and bounded transport, the configurable UTC second boundary, and renewal deduplication. Generated test certificates use an isolated CA, a trusted expired leaf, and separate trust and hostname rejection cases. [P04-02 verification matrix](audits/P04_02_TLS_VERIFICATION.md)
+
+### P04-03 notification reliability
+
+Run `php artisan test tests/Feature/IncidentLifecycleAndAlertsTest.php tests/Feature/NotificationDispatchConcurrencyTest.php tests/Feature/NotificationSmtpContractTest.php` and the complete suite. The SMTP PHP worker binds to an ephemeral IPv4 loopback port. It emits only protocol milestones and uses synthetic data. Transport tests cover final acknowledgement, 4xx and 5xx replies, inactivity and disconnects. The database-failure fixture proves recovery after an acknowledged exchange. Synthetic cases cover retry exhaustion, stale claims, fencing, origin freshness and recipient authorization. Both database families must pass CI. [P04-03 verification matrix](audits/P04_03_NOTIFICATION_RELIABILITY.md)
 
 ---
 

@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Enums\IncidentNotificationType;
+use App\Support\SafeHttp\CanonicalUrlValidator;
 use Carbon\CarbonImmutable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -83,9 +84,10 @@ class SitePulseAlertMail extends Mailable
      */
     public static function sanitizeDisplayUrl(string $url): string
     {
-        $cleaned = self::sanitizeSingleLine($url, 255, '');
-        $cleaned = preg_replace('#(https?://)[^/@\s]+@#i', '$1[REDACTED]@', $cleaned) ?? $cleaned;
-        $parts = parse_url($cleaned);
+        if (strlen($url) > CanonicalUrlValidator::MAX_URL_LENGTH || preg_match('/[\x00-\x20\x7F]/', $url) === 1) {
+            return '[invalid-url]';
+        }
+        $parts = parse_url($url);
 
         if (! is_array($parts) || ! isset($parts['scheme'], $parts['host'])) {
             return '[invalid-url]';
@@ -100,7 +102,7 @@ class SitePulseAlertMail extends Mailable
         $port = isset($parts['port']) ? ':'.$parts['port'] : '';
         $path = $parts['path'] ?? '';
 
-        return "{$scheme}://{$host}{$port}{$path}";
+        return self::sanitizeSingleLine("{$scheme}://{$host}{$port}{$path}", 255, '[invalid-url]');
     }
 
     /**

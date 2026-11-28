@@ -76,6 +76,12 @@ class DispatchNotificationsCommand extends Command
             return self::SUCCESS;
         }
 
+        if (! $report['smtpConfigured']) {
+            $this->error('Skipped notification dispatch: valid SMTP configuration is required.');
+
+            return self::FAILURE;
+        }
+
         if (! $report['lockAcquired']) {
             $this->warn('Skipped notification dispatch pass: execution overlap lock is currently held.');
 

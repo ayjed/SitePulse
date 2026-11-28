@@ -2,7 +2,7 @@
 
 > A lightweight, self-hosted website uptime and response-time monitoring application built on Laravel 13.
 
-**Status:** Phase 04 — IN PROGRESS, with P04-02 TLS contract and transport verification in review. Phase 03 functional approval is conditional. Full WCAG 2.1 AA verification remains an open public-release gate. See the [phase tracker](SITEPULSE_PHASE_TRACKER.md).
+**Status:** Phase 04 — IN PROGRESS, with P04-03 notification reliability in review. Phase 03 functional approval is conditional. Full WCAG 2.1 AA verification remains an open public-release gate. See the [phase tracker](SITEPULSE_PHASE_TRACKER.md).
 
 ## Intended outcomes
 - Monitor website availability and HTTP response time with strict SSRF defenses.
@@ -70,7 +70,7 @@ Before deploying to production, configure `.env` with:
 - `APP_ENV=production` and `APP_DEBUG=false`
 - `APP_URL=https://your-domain.example` over TLS/HTTPS
 - `SESSION_SECURE_COOKIE=true`
-- `MAIL_MAILER=smtp` (or a supported transactional API driver), valid credentials/TLS, `MAIL_FROM_ADDRESS`, and `MAIL_TIMEOUT=5` (`config/mail.php` defaults SMTP timeout to `5` seconds per ADR-0004)
+- For external alerts, configure `MAIL_MAILER=smtp`, valid credentials and TLS for the provider, and `MAIL_FROM_ADDRESS`. The effective socket inactivity timeout is 1–5 seconds, including with `MAIL_URL`. Log and array mailers do not dispatch SitePulse alerts. See [ADR-0004](docs/decisions/ADR-0004-incident-state-and-alerts.md).
 
 See [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) and [SECURITY.md](docs/SECURITY.md) for full details.
 

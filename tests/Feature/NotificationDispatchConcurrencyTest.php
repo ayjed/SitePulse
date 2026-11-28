@@ -18,11 +18,17 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Process\Process;
+use Tests\Support\AcknowledgedMailFake;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function () {
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => null]);
+});
 
 function makePendingAlertNotification(string $suffix = '1', string $ownerEmail = 'owner@example.test'): IncidentNotification
 {
@@ -72,7 +78,7 @@ test('concurrent dispatcher cannot claim an already-active alert when claim time
             {
                 public function __construct(private mixed &$worker2Result, private int &$sendCount) {}
 
-                public function send(mixed $mailable): void
+                public function send(mixed $mailable): SentMessage
                 {
                     $this->sendCount++;
 
@@ -80,6 +86,8 @@ test('concurrent dispatcher cannot claim an already-active alert when claim time
                     Carbon::setTestNow('2026-11-28 10:05:10');
                     Cache::lock(NotificationDispatcher::EXECUTION_LOCK_KEY)->forceRelease();
                     $this->worker2Result = app(NotificationDispatcher::class)->dispatchPending();
+
+                    return Mockery::mock(SentMessage::class);
                 }
             });
 
@@ -122,7 +130,7 @@ test('stale worker completing after a newer worker reclaims and sends is fenced 
             {
                 public function __construct(private mixed &$worker2Result, private int &$calls) {}
 
-                public function send(mixed $mailable): void
+                public function send(mixed $mailable): SentMessage
                 {
                     $this->calls++;
 
@@ -134,6 +142,8 @@ test('stale worker completing after a newer worker reclaims and sends is fenced 
                         // Advance clock before Worker 1 tries its post-send DB acknowledgement.
                         Carbon::setTestNow('2026-11-28 10:12:30');
                     }
+
+                    return Mockery::mock(SentMessage::class);
                 }
             });
 
@@ -176,7 +186,7 @@ test('stale worker failing after a newer worker succeeds is fenced and never dow
             {
                 public function __construct(private mixed &$worker2Result, private int &$calls) {}
 
-                public function send(mixed $mailable): void
+                public function send(mixed $mailable): SentMessage
                 {
                     $this->calls++;
 
@@ -188,6 +198,8 @@ test('stale worker failing after a newer worker succeeds is fenced and never dow
 
                         throw new RuntimeException('Late stale SMTP socket timeout');
                     }
+
+                    return Mockery::mock(SentMessage::class);
                 }
             });
 
@@ -323,7 +335,7 @@ test('MonitorCheckRunner decouples HTTP checks completely from Mail/SMTP even wh
 
 test('sitepulse:dispatch-notifications enforces batch limits, monotonic deadlines, overlap locks, and CLI argument validation', function () {
     config(['sitepulse.alerts_enabled' => true]);
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $this->artisan('sitepulse:dispatch-notifications', ['--limit' => '0'])->assertExitCode(2);
     $this->artisan('sitepulse:dispatch-notifications', ['--deadline' => '-1'])->assertExitCode(2);
@@ -409,7 +421,7 @@ test('gates scheduled notification delivery behind independent opt-in flags acro
     config(['sitepulse.alerts_enabled' => true, 'sitepulse.scheduled_notifications_enabled' => true]);
     expect($event->filtersPass(app()))->toBeTrue();
 
-    // Verify end-to-end subprocess config:cache + schedule:list + schedule:run + MAIL_TIMEOUT cap using mailers.array (0 live SMTP).
+    // Verify cached scheduling and that a scheduled run cannot mark an array transport as accepted.
     if (! extension_loaded('pdo_sqlite')) {
         return;
     }
@@ -491,7 +503,7 @@ test('gates scheduled notification delivery behind independent opt-in flags acro
             ->and($runHalf->getOutput())->toContain('No scheduled commands are ready to run')
             ->and($pdo->query("SELECT delivery_status FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBe('pending');
 
-        // 2) Cache both alerts_enabled=true & scheduled_notifications_enabled=true -> schedule:run dispatches safely via array mailer.
+        // 2) With both opt-ins, schedule:run invokes dispatch, and the non-external mailer is rejected.
         $cacheFull = $runArtisan(['config:cache'], [
             'DB_DATABASE' => $tempDb,
             'APP_CONFIG_CACHE' => $relCacheFullOn,
@@ -506,9 +518,16 @@ test('gates scheduled notification delivery behind independent opt-in flags acro
         ]);
         expect($runFull->getExitCode())->toBe(0, $runFull->getOutput()."\n".$runFull->getErrorOutput())
             ->and($runFull->getOutput())->toContain('sitepulse:dispatch-notifications')
-            ->and($pdo->query("SELECT delivery_status FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBe('sent')
-            ->and((int) $pdo->query("SELECT claim_version FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBe(1)
+            ->and($pdo->query("SELECT delivery_status FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBe('pending')
+            ->and((int) $pdo->query("SELECT claim_version FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBe(0)
             ->and($pdo->query("SELECT claim_token FROM incident_notifications WHERE id = {$notifId}")->fetchColumn())->toBeNull();
+
+        $dispatch = $runArtisan(['sitepulse:dispatch-notifications'], [
+            'DB_DATABASE' => $tempDb,
+            'APP_CONFIG_CACHE' => $relCacheFullOn,
+        ]);
+        expect($dispatch->getExitCode())->toBe(1)
+            ->and($dispatch->getOutput())->toContain('valid SMTP configuration is required');
 
         $pdo = null;
     } finally {
@@ -528,7 +547,7 @@ test('reconciles stale final-attempt sending notification cleanly without re-sen
         'sitepulse.notification_max_attempts' => 3,
     ]);
 
-    Mail::fake();
+    AcknowledgedMailFake::install();
 
     $exhaustedStale = makePendingAlertNotification('final-crash', 'owner1@example.test');
     $retryableStale = makePendingAlertNotification('retryable-crash', 'owner2@example.test');
@@ -628,7 +647,7 @@ test('successful final-attempt delivery and concurrent reconciliation fence clea
             {
                 public function __construct(private mixed &$reconcileResult, private int &$sendCount) {}
 
-                public function send(mixed $mailable): void
+                public function send(mixed $mailable): SentMessage
                 {
                     $this->sendCount++;
 
@@ -637,6 +656,8 @@ test('successful final-attempt delivery and concurrent reconciliation fence clea
                     Cache::lock(NotificationDispatcher::EXECUTION_LOCK_KEY)->forceRelease();
                     $this->reconcileResult = app(NotificationDispatcher::class)->dispatchPending();
                     Carbon::setTestNow('2026-11-28 11:11:20');
+
+                    return Mockery::mock(SentMessage::class);
                 }
             });
 
@@ -667,7 +688,7 @@ test('successful final-attempt delivery and concurrent reconciliation fence clea
         Carbon::setTestNow('2026-11-28 11:20:05');
         $this->app->forgetInstance('mail.manager');
         Mail::clearResolvedInstances();
-        Mail::fake();
+        AcknowledgedMailFake::install();
 
         // Suppose Mail::send succeeds after a slow delay beyond 60s before any reconciler starts -> commits SENT cleanly.
         $sentResult = app(NotificationDispatcher::class)->dispatchPending();

@@ -38,7 +38,7 @@ flowchart TD
             BatchBuffer -->|Atomic DB Transaction| CheckLogger[Check Result Logger]
             CheckLogger --> StateMachine[Incident State Machine]
             StateMachine -->|State Transition| Notifier[Notification Dispatcher]
-            Notifier --> Mailer[Mail Transport SMTP/API 5s Timeout]
+            Notifier --> Mailer[SMTP socket inactivity 1–5 seconds]
             
             CheckLogger --> DB[(SQLite WAL / MySQL)]
             StateMachine --> DB
@@ -53,7 +53,7 @@ flowchart TD
     end
 
     Transport -.->|Outbound HTTP/S| ExternalSites[Monitored External Websites]
-    Mailer -.->|Outbound Alert| OwnerMail[Owner Email Inbox]
+    Mailer -.->|SMTP submission| Provider[Configured SMTP provider]
 ```
 
 ---
@@ -118,8 +118,9 @@ The `SafeHttpClient` isolates and enforces:
 
 ### 2.4 Notification Subsystem
 - Queues state-transition and TLS-warning alert records atomically inside `CheckBatchPersister` transactions into `incident_notifications`, and dispatches emails strictly asynchronously from check execution via `php artisan sitepulse:dispatch-notifications` (`NotificationDispatcher`).
-- Records alerts with `UNIQUE(event_key)` and composite `UNIQUE(incident_id, type)`, using cryptographic `claim_token` and monotonic `claim_version` fencing plus stale final-attempt reconciliation outside database locks. Because SMTP transport runs outside DB transactions, a crash after remote SMTP acceptance recovers after `notification_claim_timeout_seconds`, giving **at-least-once** external delivery semantics rather than strict exactly-once SMTP transmission.
-- Outbound SMTP connections are strictly capped at 5 seconds (`config/mail.php`), and unattended delivery stays disabled unless both `SITEPULSE_ALERTS_ENABLED=true` and `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true`.
+- Records alerts with `UNIQUE(event_key)` and `UNIQUE(incident_id, type)`. The dispatcher validates the current owner and TLS warning identity, then checks its cryptographic claim token and version before SMTP and uses both to fence writes. Retryable failures have a due timestamp. A failed event without a retry timestamp is terminal.
+- The resolved SMTP socket inactivity timeout is 1–5 seconds after DSN overrides. The claim deadline limits new work, and the execution lock and stale-claim timeout do not cancel SMTP in progress. An acknowledged call can outlive its claim or lose its database acknowledgement and be retried. [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md)
+- Unattended dispatch requires both `SITEPULSE_ALERTS_ENABLED=true` and `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true`. Both default to false.
 
 ### 2.5 Data Pruning Subsystem
 - Daily scheduled task `sitepulse:prune-checks` purges records in `check_results` older than `SITEPULSE_HISTORY_RETENTION_DAYS` (default: 30 days).

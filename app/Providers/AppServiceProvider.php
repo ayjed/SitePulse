@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Monitor;
 use App\Models\User;
 use App\Policies\MonitorPolicy;
+use App\Support\Notifications\BoundedSmtpMailManager;
 use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\CurlHttpTransport;
@@ -21,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(DnsResolverInterface::class, NativeDnsResolver::class);
         $this->app->bind(HttpTransportInterface::class, CurlHttpTransport::class);
+        $this->app->singleton(BoundedSmtpMailManager::class, static fn ($app) => new BoundedSmtpMailManager($app));
+        $this->app->extend('mail.manager', static fn ($manager, $app) => $app->make(BoundedSmtpMailManager::class));
     }
 
     /**

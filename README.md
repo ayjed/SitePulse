@@ -15,7 +15,7 @@
 - **PHP:** PHP 8.3+ (8.3 and 8.4 target runtimes; lockfile stays on Symfony 7.4 LTS for PHP 8.3+ compatibility)
 - **Framework:** Laravel 13 (`^13.0`)
 - **UI:** Server-rendered Blade + Tailwind CSS v4 (`@tailwindcss/vite`) + Livewire 4 (`^4.2`)
-- **Database:** SQLite default (WAL mode and 5000 ms busy timeout configured in `config/database.php`); MySQL 8.0+ / MariaDB 10.5+ compatibility target
+- **Database:** SQLite default (WAL mode and 5000 ms busy timeout configured in `config/database.php`); MySQL 8.0 compatibility verified in CI (MariaDB and managed hosted databases remain outside verified CI evidence)
 - **Testing & Linting:** Pest 4 (`^4.0`) with PHPUnit 12 (`^12.5`) and Laravel Pint
 - **Frontend Build Toolchain:** Vite 7 (`^7.0.7`, requires Node.js `^20.19.0 || >=22.12.0` and npm)
 
@@ -80,10 +80,17 @@ Before deploying to production, configure `.env` with:
 - Point the web server at `public/`, route application requests through `public/index.php`, and limit write access to application runtime paths. Keep monitoring, alert dispatch, scheduled notifications and pruning opt-ins off until the deployment rehearsal has verified each feature.
 - External alerts require `MAIL_MAILER=smtp`, verified implicit TLS or mandatory STARTTLS, and a valid `MAIL_FROM_ADDRESS`. The effective socket inactivity timeout is 1–5 seconds, including with `MAIL_URL`. [Production mail configuration](docs/HOSTING_REQUIREMENTS.md#37-email-delivery-requirements)
 
-See [DEPLOYMENT.md](docs/DEPLOYMENT.md) (operator runbook), [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md), and [SECURITY.md](docs/SECURITY.md) for full details. Production deployments should use `composer install --no-dev --optimize-autoloader`, deploy matching `public/build/` assets, and run `php artisan config:cache`, `route:cache`, `view:cache`, and `event:cache` after configuring `.env`.
+See [DEPLOYMENT.md](docs/DEPLOYMENT.md) (operator runbook), [HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md), and [docs/SECURITY.md](docs/SECURITY.md) for architecture and security details. Production deployments should use `composer install --no-dev --optimize-autoloader`, deploy matching `public/build/` assets, and run `php artisan config:cache`, `route:cache`, `view:cache`, and `event:cache` after configuring `.env`.
+
+## Community, Licensing & Support
+- **License:** [MIT License](LICENSE) (`Copyright (c) 2026 Ayomiposi Akinwumi`; third-party packages carry their own upstream licenses).
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security Reporting:** See [SECURITY.md](SECURITY.md) (do not report vulnerabilities publicly).
+- **Support & Troubleshooting:** See [SUPPORT.md](SUPPORT.md).
+- **Changelog:** See [CHANGELOG.md](CHANGELOG.md).
 
 ## Planning & governance documents
 1. [PROJECT_RULES.md](PROJECT_RULES.md)
 2. [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md)
-3. [Phase 01 Foundation](docs/phases/PHASE_01_FOUNDATION.md)
+3. [Phase 05 Release](docs/phases/PHASE_05_RELEASE.md) (open accessibility release gate)
 4. [AGENTS.md](AGENTS.md)

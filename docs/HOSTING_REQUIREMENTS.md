@@ -24,7 +24,7 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 
 | Tier | Environment Type | Compatibility Status | Operational Notes |
 |---|---|---|---|
-| **Tier 1 (Recommended)** | Linux VPS (Hetzner, DigitalOcean, Linode) or Docker container | **Fully Supported** | Complete control over cron, PHP CLI, memory limits, and outgoing network traffic. 1 vCPU and 1 GB RAM is ample. |
+| **Tier 1 (Preferred target)** | Linux VPS or container | **Deployment verification pending** | Check PHP CLI and web SAPI, cron, memory limits, persistent storage, and outbound network traffic on each intended host. |
 | **Tier 2 (Supported with Prerequisites)** | Modern shared hosting (cPanel / CloudLinux with SSH/shell access) | **Target: Supported with Caveats** | Requires user crontab access (1-minute interval), PHP 8.3+ CLI binary, unblocked outbound cURL, and SQLite WAL write permissions. Concurrency is bounded to 5 workers. Must be verified via deployment tests. |
 | **Tier 3 (Unsupported / Incompatible)** | Zero-CLI shared hosts, website builders, serverless platforms without persistent disk | **Incompatible** | Hosts restricting cron to hourly/daily intervals, blocking outgoing HTTP/HTTPS, or lacking CLI terminal access cannot run SitePulse v1. |
 
@@ -33,7 +33,7 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 ## 3. Detailed Technical Requirements
 
 ### 3.1 PHP Version & Core Extensions
-- **PHP Version:** **PHP 8.3.0+** or **PHP 8.4.x**.
+- **Verified PHP targets** PHP 8.3 and 8.4 in CI, with fresh local installation verified separately. [P05-01 evidence](audits/P05_01_INSTALLATION_VERIFICATION.md)
 - **Required Extensions:**
   - `ext-curl`: Required for outbound HTTP/HTTPS health checks, asynchronous connection pooling (`curl_multi`), and socket IP pinning (`CURLOPT_RESOLVE`).
   - `ext-pdo_sqlite`: Required for the default zero-configuration database.
@@ -60,11 +60,13 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 - Official `windows.php.net` PHP ZIP distributions are unsigned (`Authenticode Status: NotSigned`). On Windows 11 machines enforcing **Smart App Control** (`VerifiedAndReputableDesktop`), loading unsigned extension DLLs (such as `php_openssl.dll` and `php_fileinfo.dll`) can be blocked (`0xc0e90002`) in restricted or offline sandboxes where cloud reputation is unavailable.
 - Do **not** disable Windows Smart App Control to work around this. Use **WSL2 Ubuntu**, **Docker Linux containers** (`php:8.3-cli` / `php:8.4-cli`), code-signed runtimes, or **GitHub Actions `ubuntu-latest`** CI runners.
 
-### 3.3 Command Line Interface (CLI) Access
+### CLI and web server prerequisites
 - **Terminal Access:** SSH shell access (or cPanel Terminal) is required for initial setup:
   - Running database migrations: `php artisan migrate --force`.
   - Provisioning initial site owner: `php artisan sitepulse:create-owner`.
   - Diagnostic and status checks.
+- Set the server document root to `public/` and rewrite non-static application requests to `public/index.php`. Allow the web and CLI identities to write to `storage/` and `bootstrap/cache/`, plus the SQLite directory when applicable. Keep `.env`, log files, backups and the database outside the served root. Keep file permissions scoped to deployment identities.
+- Use locked dependencies and compatible build tooling. Release packaging may supply `public/build/` (including its manifest) from a matching build. Node.js is needed on the build host.
 
 ### 3.4 Cron & Task Scheduling Requirements
 - **Deployment Safety Opt-In (`SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, `SITEPULSE_PRUNE_CHECKS_ENABLED`):** Scheduled monitor checks (`sitepulse:check-monitors`), outbound alert dispatch (`NotificationDispatcher`), unattended notification scheduling (`sitepulse:dispatch-notifications`), and daily history pruning (`sitepulse:prune-checks`) all default to **disabled** (`false` in `config/sitepulse.php`). Existing `artisan schedule:run` cron jobs skip unattended network checks, scheduled alert email delivery, and automatic database pruning until each setting is explicitly enabled (`=true`, plus `php artisan config:cache` if config caching is used). `schedule:list` and manual Artisan CLI invocations remain available (`sitepulse:dispatch-notifications` still enforces `SITEPULSE_ALERTS_ENABLED=true`).
@@ -77,10 +79,10 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 
 ### 3.5 Database Requirements
 - **SQLite (Default):** SQLite 3.35.0+ with WAL mode (`PRAGMA journal_mode = WAL;`). Filesystem write permissions required in `database/` for `-wal` and `-shm` temporary files.
-- **MySQL / MariaDB:** MySQL 8.0+ or MariaDB 10.5+ / 10.11+ LTS with InnoDB and `utf8mb4_unicode_ci`. Requires CI integration testing.
+- **MySQL** MySQL 8.0 is exercised in CI. Use InnoDB, a dedicated schema and a schema-scoped application account. Plan migration privileges and restrict routine application access to that schema. MariaDB and hosted configurations require separate evidence.
 
 ### 3.6 Outbound Network Traffic (Egress)
-- Outbound TCP traffic to ports **80** (HTTP) and **443** (HTTPS) must be unrestricted to arbitrary public IP addresses. Hosts enforcing outbound firewalls or mandatory proxies are not supported.
+- Permit DNS resolution and direct TCP access to the public destinations and ports permitted by SitePulse (80, 443, 8080 and 8443 as needed). Mandatory outbound proxies are incompatible with the probe transport. Verify the host's CA store for HTTPS and authenticated SMTP.
 
 ### 3.7 Email Delivery Requirements
 - SitePulse alerts use outbound SMTP with the provider's supported submission port, commonly 587 or 465. [ADR-0004](decisions/ADR-0004-incident-state-and-alerts.md)
@@ -92,12 +94,14 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 - **Mandatory Production Environment Variables:**
   - `APP_ENV=production` and `APP_DEBUG=false` (`.env.example` enables `APP_DEBUG=true` for local debugging only).
   - `APP_URL=https://...` served exclusively over HTTPS.
-  - `SESSION_SECURE_COOKIE=true` (`config/session.php` defaults `secure` to `null` / `.env.example` uses `false` for local HTTP `localhost`, which is unsafe over public networks).
+  - `SESSION_SECURE_COOKIE=true`. The example uses `false` for local HTTP only.
+  - Generate the application key once, store it securely and preserve it across deployments. Protect database credentials, configuration cache and logs. Rebuild the config cache after changes.
+  - Plan and test restore of the database, application key and required configuration. Use an SQLite-aware backup or stop writes and account for WAL before taking a file copy. For MySQL, rehearse schema and data restore into an isolated database. Keep backups access-controlled.
 
 ---
 
 ## 4. Known Hosting Limitations & Measurable Targets
 
-1. **CloudLinux LVE Limits:** Concurrency bounded to 5 requests to keep CLI memory usage below the 45 MB target and avoid LVE process kills.
-2. **Execution Timeouts:** Enforced monotonic deadline prevents runaway execution on hosts with strict CLI execution limits.
-3. **Database Concurrency:** SQLite WAL reduces file contention, but heavy write loads may still experience contention; batch writes are implemented to reduce disk operations and will be benchmarked in Phase 02.
+1. **Process and memory limits.** Verify PHP CLI execution, memory, process limits and availability of the PHP subprocess used by setup. Measure on the intended host before advertising support.
+2. **Synchronous calls.** The monotonic deadline bounds scheduling and cURL work. DNS and database calls can remain blocked inside the call. SMTP has a per-operation inactivity timeout.
+3. **Database concurrency.** SQLite WAL reduces file contention. The accepted Phase 02 measurements remain workload-specific. [Phase 02 evidence](audits/PHASE_02_FINAL_ACCEPTANCE.md)

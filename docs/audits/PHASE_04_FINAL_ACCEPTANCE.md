@@ -1,7 +1,7 @@
 # Phase 04 final acceptance audit
 
 - **Date** 2026-11-28
-- **Status** IN REVIEW
+- **Status** APPROVED by @ayjed on 2026-11-28, effective upon verified merge of PR #19 at `105f94f04a58592af97bd6203b2aad12432c130a`.
 - **Branch** `audit/phase-04-final-acceptance`
 - **Baseline** `9c2dadeb4c7bbe1d9e6b5f60e29ddb4e5a89fe1d` on `main` after PR #18
 - **Recommendation** GO for maintainer review and acceptance of Phase 04 after reviewing exact-head CI. Release readiness remains conditional on installation and hosting verification and the open Phase 05 accessibility gate.
@@ -17,7 +17,7 @@ Before the merge, an actual Laravel-to-Symfony construction matrix exercised 56 
 | P04-01 | Requirements, verification gaps and decisions reconciled under PR #16 at `44f9d5132257a9269f216de1b9386defcf2de0db`. [Audit](P04_01_REQUIREMENTS_RECONCILIATION.md) | Closed |
 | P04-02 | Configured-origin attribution and controlled HTTP/TLS cases under PR #17 at `ce41409203e0547b7c6811f7f207988d55a8a58d`. [Audit](P04_02_TLS_VERIFICATION.md) | Closed |
 | P04-03 | Durable notification events, timeout, bounded retries, claim fencing, recipient and stale TLS handling. [Audit](P04_03_NOTIFICATION_RELIABILITY.md) | Closed through PR #18 |
-| P04-04 | Authenticated SMTP required, command database diagnostics normalized, application and transport controls reverified. | In review |
+| P04-04 | Authenticated SMTP required, command database diagnostics normalized, application and transport controls reverified. | Approved after verified PR #19 merge |
 
 ## 2. Requirements traceability
 
@@ -126,4 +126,8 @@ The first draft CI at `c75096301967fd501548921f36bbba4fd973473f` exposed two Lin
 
 **GO for Phase 04 maintainer review.** The audit proposes no additional exception. Residual limits include synchronous DNS, per-operation SMTP inactivity, acceptance before acknowledgement, and races after the final recipient and monitor read. Those limits remain within the recorded transport and delivery contracts. Deployment against the selected hosting and mail provider remains a separate verification activity.
 
-**NO-GO for public release.** Phase 05 awaits explicit authorization, the deployment rehearsal, final candidate verification and closure of the mandatory accessibility gate. Phase 03 browser evidence retains its original limits. [Dependency-aware Phase 05 roadmap](../phases/PHASE_05_RELEASE.md#prepared-release-sequence)
+**NO-GO for public release.** The deployment rehearsal, final candidate verification and closure of the mandatory accessibility gate remain required. Phase 03 browser evidence retains its original limits. [Dependency-aware Phase 05 roadmap](../phases/PHASE_05_RELEASE.md#prepared-release-sequence)
+
+## 10. Maintainer approval
+
+On 2026-11-28 @ayjed accepted the verified functional, security, TLS, SMTP, notification and database results and their documented residual limits. The reviewed head was `6555c1e14a7d17aea9583cb946eeb878a67d6315`. Its three PHP jobs each passed 448 tests and 2,933 assertions, and Chromium passed 17 tests. Approval took effect at the verified squash merge. This decision introduces no new exception. The synchronous DNS limitation, SMTP inactivity semantics, uncertain acknowledgements and possible duplicate provider acceptance, in-flight state races, and deployment prerequisites remain applicable. P05-01 received separate authorization. [PR #19](https://github.com/ayjed/SitePulse/pull/19) · [CI evidence](https://github.com/ayjed/SitePulse/actions/runs/46171537838)

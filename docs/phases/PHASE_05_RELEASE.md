@@ -1,6 +1,8 @@
 # Phase 05 — Packaging and Public Release
 
-**Status:** NOT STARTED
+**Status** IN PROGRESS. P05-01 installation verification is in review.
+
+[P05-01 installation verification](../audits/P05_01_INSTALLATION_VERIFICATION.md)
 
 ## Scope
 - [ ] Verify install on specified PHP hosting environment(s).
@@ -12,16 +14,17 @@
 
 ## Prepared release sequence
 
-Start after the maintainer approves Phase 04 and authorizes Phase 05. This sequence prepares tasks for the release candidate.
+Phase 04 approval is effective. P05-01 is authorized. The maintainer reviews each subsequent task before it begins.
 
-| Order | Work and dependency | Ordinary tools and review |
-|---|---|---|
-| 1. Fresh installation | From a fresh checkout, verify PHP extensions, Composer, locked frontend build, application setup and owner provisioning on each hosting environment advertised. Exercise SQLite WAL and supported MySQL 8.0, writable storage, external HTTPS and backups. | Composer, npm, PHP CLI, CI and disposable hosting instances. Review differences before claiming compatibility. |
-| 2. Deployment rehearsal | After setup, verify production debug and cookie settings, secrets and cached config, document-root isolation, health check access, TLS mail and independent cron opt-ins. Exercise safe scheduling, notifications and pruning using a controlled staging account. | Hosting console, Artisan, database and mail logs, and TLS certificate diagnostics. Confirm recovery steps under failure. |
-| 3. Contributor and operator documentation | Use the rehearsal evidence to finish installation, troubleshooting, reporting and security support instructions. Obtain the maintainer's license choice, then add the license, contribution guidance and issue templates. | Markdown checks, GitHub templates and standard license tooling. Maintainer reviews license and disclosure policy. |
-| 4. Demo and repository presentation | Capture screenshots and a demo with synthetic monitoring data. Update GitHub project descriptions and assess sponsorship readiness and funding links only if appropriate. | Browser, screenshot tools and GitHub repository settings with maintainer approval. |
-| 5. Accessibility release gate | On a pinned candidate, execute and record the complete manual and assistive-technology verification below. Fix defects and repeat affected flows and automated checks. This work needs independent manual evidence and explicit maintainer sign-off. | Real browsers and screen readers, keyboard testing, contrast and reflow tools, and Chromium/axe regressions. |
-| 6. Release candidate and publication decision | After the preceding work, rerun clean setup, full CI, dependency audits, portability and release checks on the final candidate. Prepare a version and release notes verified against that commit. Obtain explicit publication authorization before tagging or publishing. | Git, GitHub Actions, package audits and release tooling. Maintainer confirms release scope and gate closure. |
+| Task | Scope and dependencies | Evidence and acceptance | Maintainer decision |
+|---|---|---|---|
+| P05-01 — Fresh installation and hosting verification | Begin from approved Phase 04 main. Install locked dependencies and verify application startup, SQLite, and available MySQL evidence. | Reproducible installation, working owner flow, restart persistence, checks and a scoped hosting matrix. | Review installation evidence and decide whether P05-02 may start. |
+| P05-02 — Deployment rehearsal and production configuration | Requires P05-01 review and a named isolated staging target. Rehearse deploy, TLS, scheduler, SMTP, logging and backups. | Record web and CLI parity, restore results and secure opt-in behavior on the target host. | Authorize staging target and approve demonstrated deployment scope. |
+| P05-03 — Documentation, licensing and contribution readiness | Use P05-02 evidence for accurate operator docs, troubleshooting and security reporting. | Reproduce documentation commands and review license, contribution and reporting materials. | Choose license and approve public support and disclosure policies. |
+| P05-04 — Demo, screenshots, repository presentation and sponsorship readiness | Use a stable UI and synthetic data following documentation review. | Review safe demo assets, accurate repository claims and any funding configuration. | Approve public assets and decide whether sponsorship is appropriate. |
+| P05-05 — Mandatory accessibility release verification | Run the gate below on a pinned candidate and retest fixes. | Complete criterion-by-criterion evidence and required manual and assistive-technology checks. | Explicitly approve closure of the gate for the candidate. |
+| P05-06 — Final release candidate verification | Requires previous release work and gate closure. Rerun clean setup, dependency and security checks. | Identified candidate, green CI, verified installation and compatible hosting evidence, draft release notes. | Approve release scope and candidate. |
+| P05-07 — Release publication | Requires verified candidate and separate publication approval. | Approved version, tag, notes and publication verified against the approved commit. | Authorize tagging and publishing. |
 
 ## Mandatory accessibility release gate
 

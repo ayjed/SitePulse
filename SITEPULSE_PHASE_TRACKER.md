@@ -1,13 +1,13 @@
 # SitePulse Master Phase Tracker
 
 **Project:** SitePulse  
-**Current phase** 04 — Alerts, TLS and hardening (P04-04 final acceptance in review)
+**Current phase** 05 — Release preparation (P05-01 installation verification)
 **Project status:** IN PROGRESS (Phase 03 conditionally approved for functional delivery 2026-11-28)
-**Approved by:** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28)
+**Approved by** @ayjed (Phase 01 approved 2026-11-27, Phase 02 approved 2026-11-28, Phase 03 conditional functional approval effective 2026-11-28, Phase 04 approved 2026-11-28)
 **Approval date:** 2026-11-28
 **Last reviewed:** 2026-11-28
 **Maintainer:** @ayjed  
-**Git tracking** Branch `audit/phase-04-final-acceptance` from `main` `9c2dade` ([remote](https://github.com/ayjed/SitePulse))
+**Git tracking** Branch `codex/phase-05-installation-verification` from `main` `105f94f` ([remote](https://github.com/ayjed/SitePulse))
 
 ## Status legend
 - `NOT STARTED`: no work approved
@@ -24,8 +24,8 @@
 | 01 | Foundation and local development | APPROVED | clean scaffold, reproducible setup, tests/CI running |
 | 02 | HTTP monitor engine and persistence | APPROVED | scheduled checks, history, security tests (`68.92 MiB` 1-min SQLite storage exception accepted) |
 | 03 | Accessible dashboard | CONDITIONALLY APPROVED | Functional delivery accepted via PR #15 under [ADR-0005](docs/decisions/ADR-0005-phase-03-accessibility-release-gate.md). Full FR-7 verification remains open for Phase 05. |
-| 04 | Alerts, TLS checks, hardening | IN REVIEW | [Final acceptance evidence](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) awaits maintainer approval. |
-| 05 | Packaging, documentation, public release | NOT STARTED | install, license, docs, demo, and [mandatory FR-7 accessibility gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) |
+| 04 | Alerts, TLS checks, hardening | APPROVED | Maintainer accepted the [final evidence](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md). PR #19 merged at `105f94f04a58592af97bd6203b2aad12432c130a`. |
+| 05 | Packaging, documentation, public release | IN PROGRESS | Installation, deployment, documentation, and the [mandatory FR-7 accessibility gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) precede release authorization. |
 
 ## Current next actions
 - [x] Merge the Phase 02 documentation closeout via PR #9 (`77070bc5702d976a6b5c1537a98d8e8de4a896e5`). The historical local Windows result was 283 tests / 1,898 assertions. PR #9 CI run `46143650124` recorded 283 tests / 1,904 assertions in each of its three jobs.
@@ -39,7 +39,8 @@
 - [x] Phase 04 P04-01: Maintainer accepted the [reconciliation](docs/audits/P04_01_REQUIREMENTS_RECONCILIATION.md); PR #16 squash-merged at `44f9d5132257a9269f216de1b9386defcf2de0db`.
 - [x] Phase 04 P04-02: Maintainer accepted the [TLS verification evidence](docs/audits/P04_02_TLS_VERIFICATION.md). PR #17 squash-merged at `ce41409203e0547b7c6811f7f207988d55a8a58d` after all four required checks passed in run `46165212083`.
 - [x] Phase 04 P04-03 closed through PR #18 at `9c2dadeb4c7bbe1d9e6b5f60e29ddb4e5a89fe1d`. The authorized replacement CI run `46169341112` passed all four jobs. [Notification reliability evidence](docs/audits/P04_03_NOTIFICATION_RELIABILITY.md)
-- [ ] Phase 04 P04-04 awaits review of the [final acceptance audit](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) and the authorized [authenticated SMTP policy](docs/decisions/ADR-0004-incident-state-and-alerts.md), followed by explicit maintainer approval. The complete local suite passed 448 PHP tests with 2,927 assertions and 17 Chromium tests.
+- [x] Phase 04 P04-04 maintainer approval effective after the verified merge of PR #19 at `105f94f04a58592af97bd6203b2aad12432c130a`. The [acceptance audit](docs/audits/PHASE_04_FINAL_ACCEPTANCE.md) preserves the limitations and evidence.
+- [ ] Phase 05 P05-01 [installation evidence](docs/audits/P05_01_INSTALLATION_VERIFICATION.md) awaits maintainer review. P05-02 requires separate authorization.
 - [ ] @ayjed to close the [mandatory accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate) before public release approval.
 - [x] Phase 00 maintainer review and explicit approval (@ayjed).
 - [x] Git remote verified (`https://github.com/ayjed/SitePulse.git`) and branch history synchronized.

@@ -158,3 +158,24 @@ test('warning fits with forced colors and text spacing and passes axe in both th
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
 });
+
+test('failed resume checks conceal the owner view until a verified retry restores the draft', async ({ page, site }) => {
+    await login(page, site);
+    await loadEdit(page, site);
+    const field = page.getByLabel('Monitor Name');
+    await field.fill('Draft held during recovery');
+    await page.route('**/session/status', route => route.abort(), { times: 1 });
+    await page.evaluate(() => {
+        window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    const recovery = page.getByRole('region', { name: 'Check your session' });
+    await expect(recovery).toBeFocused();
+    await expect(page.locator('#owner-session-content')).toBeHidden();
+    const response = page.waitForResponse('**/session/status');
+    await recovery.getByRole('button', { name: 'Check session again' }).press('Enter');
+    expect((await response).status()).toBe(200);
+    await expect(recovery).toBeHidden();
+    await expect(field).toHaveValue('Draft held during recovery');
+    await expect(field).toBeFocused();
+});

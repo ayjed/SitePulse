@@ -34,7 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->respond(static function (Response $response): Response {
-            if (request()->routeIs('owner-session.*')) {
+            if (request()->routeIs('logout', 'monitors.*', 'owner-session.*', '*livewire.update')) {
                 $response->headers->set('Cache-Control', 'no-store, private');
             }
 

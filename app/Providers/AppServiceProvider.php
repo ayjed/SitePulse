@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\RequireOwnerPageToken;
 use App\Http\Middleware\StartOwnerSession;
 use App\Models\Monitor;
 use App\Models\User;
@@ -11,6 +12,7 @@ use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\CurlHttpTransport;
 use App\Support\SafeHttp\NativeDnsResolver;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -22,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(PreventRequestForgery::class, RequireOwnerPageToken::class);
         $this->app->bind(StartSession::class, StartOwnerSession::class);
         $this->app->bind(DnsResolverInterface::class, NativeDnsResolver::class);
         $this->app->bind(HttpTransportInterface::class, CurlHttpTransport::class);

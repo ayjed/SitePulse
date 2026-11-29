@@ -21,11 +21,13 @@ function watchOwnerSession(controls, channel) {
     const extend = controls.querySelector('[data-session-extend]');
     const error = controls.querySelector('[data-session-error]');
     const announcement = controls.querySelector('[data-session-announcement]');
+    const unconfirmed = controls.querySelector('[data-session-unconfirmed]');
     const expired = controls.querySelector('[data-session-expired]');
     let timing;
     let timer;
     let inFlight;
     let previousFocus;
+    let concealedFocus;
     let checkedExpiry = false;
     let finished = false;
 
@@ -38,11 +40,28 @@ function watchOwnerSession(controls, channel) {
     }
 
     function showWarning() {
-        if (warning.hidden && !document.hidden) {
-            previousFocus = document.activeElement;
+        if (warning.hidden && unconfirmed.hidden && !document.hidden) {
+            previousFocus = concealedFocus ?? document.activeElement;
             warning.hidden = false;
             warning.focus();
         }
+    }
+
+    function concealContent() {
+        if (!content.hidden && content.contains(document.activeElement)) {
+            concealedFocus = document.activeElement;
+        }
+        content.hidden = true;
+    }
+
+    function revealContent() {
+        const restore = unconfirmed.contains(document.activeElement) || document.activeElement === document.body;
+        unconfirmed.hidden = true;
+        content.hidden = false;
+        if (restore && concealedFocus?.isConnected) {
+            concealedFocus.focus({ preventScroll: true });
+        }
+        concealedFocus = null;
     }
 
     function clearWarning(restoreFocus) {
@@ -69,6 +88,7 @@ function watchOwnerSession(controls, channel) {
         clearWarning(false);
         content.hidden = true;
         content.replaceChildren();
+        unconfirmed.hidden = true;
         controls.removeAttribute('data-page-token');
         expired.hidden = false;
         document.title = 'Sign in again | SitePulse';
@@ -95,7 +115,7 @@ function watchOwnerSession(controls, channel) {
         if (left === null) return;
 
         if (left === 0) {
-            content.hidden = true;
+            concealContent();
             displayTime(left);
             if (!checkedExpiry && !inFlight) {
                 checkedExpiry = true;
@@ -110,7 +130,15 @@ function watchOwnerSession(controls, channel) {
         }
 
         const next = left <= timing.warning ? left : left - timing.warning;
-        timer = setTimeout(tick, Math.min(1000, Math.max(50, next)));
+        const delay = Math.min(1000, Math.max(50, next));
+        const wall = Date.now();
+        const monotonic = performance.now();
+        timer = setTimeout(() => {
+            if (Math.abs(Date.now() - wall - delay) > 5000 || performance.now() - monotonic > delay + 5000) {
+                revalidate();
+            }
+            tick();
+        }, delay);
     }
 
     async function check(action) {
@@ -152,9 +180,9 @@ function watchOwnerSession(controls, channel) {
             }
             const budget = Math.max(0, result.remaining_seconds * 1000 - (performance.now() - started));
             timing = { budget, warning: result.warning_seconds * 1000, monotonic: performance.now(), wall: Date.now() };
-            if (budget > 0) {
+            if (budget > 0 && !document.hidden) {
                 checkedExpiry = false;
-                content.hidden = false;
+                revealContent();
             }
 
             error.textContent = '';
@@ -165,11 +193,19 @@ function watchOwnerSession(controls, channel) {
             }
         } catch {
             if (inFlight !== operation) return;
-            showWarning();
-            displayTime(remaining());
-            error.textContent = isExtension
-                ? 'Could not confirm the extension. Check your connection and try Stay signed in again.'
-                : 'Could not check your session. Check your connection before continuing.';
+            if (isExtension && !content.hidden) {
+                showWarning();
+                displayTime(remaining());
+                error.textContent = 'Could not confirm the extension. Check your connection and try Stay signed in again.';
+            } else {
+                concealContent();
+                clearWarning(false);
+                if (unconfirmed.hidden) {
+                    unconfirmed.hidden = false;
+                    if (!document.hidden) unconfirmed.focus();
+                    announcement.textContent = 'Your session could not be verified.';
+                }
+            }
         } finally {
             clearTimeout(timeout);
             if (inFlight === operation) {
@@ -187,11 +223,19 @@ function watchOwnerSession(controls, channel) {
         }
     }
 
+    function revalidate() {
+        if (finished || document.hidden) return;
+        concealContent();
+        if (inFlight?.action === 'extend') cancelCheck();
+        void check('status');
+    }
+
     extend.addEventListener('click', () => void check('extend'));
+    controls.querySelector('[data-session-retry]').addEventListener('click', revalidate);
     channel?.addEventListener('message', ({ data }) => {
         if (finished) return;
         if (data === 'signed-out' || data === 'signed-in') {
-            content.hidden = true;
+            concealContent();
             cancelCheck();
             void check('status');
         }
@@ -200,18 +244,27 @@ function watchOwnerSession(controls, channel) {
             synchronize();
         }
     });
-    document.addEventListener('visibilitychange', synchronize);
-    window.addEventListener('focus', synchronize);
-    window.addEventListener('online', synchronize);
+    document.addEventListener('visibilitychange', () => {
+        if (finished) return;
+        if (document.hidden) {
+            concealContent();
+            clearTimeout(timer);
+            cancelCheck();
+        } else {
+            revalidate();
+        }
+    });
+    window.addEventListener('focus', revalidate);
+    window.addEventListener('online', revalidate);
     window.addEventListener('pagehide', (event) => {
         if (!event.persisted || finished) return;
-        content.hidden = true;
+        concealContent();
         clearWarning(false);
         clearTimeout(timer);
         cancelCheck();
     });
     window.addEventListener('pageshow', (event) => {
-        if (event.persisted) synchronize();
+        if (event.persisted) revalidate();
     });
 
     synchronize();

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 
@@ -61,6 +62,13 @@ final class StartOwnerSession extends StartSession
     {
         if (! $request->routeIs('owner-session.*')) {
             parent::storeCurrentUrl($request, $session);
+        }
+    }
+
+    protected function collectGarbage(Session $session)
+    {
+        if (! request()->routeIs('owner-session.status')) {
+            parent::collectGarbage($session);
         }
     }
 

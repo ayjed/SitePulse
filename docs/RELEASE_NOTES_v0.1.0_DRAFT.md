@@ -12,6 +12,8 @@ SitePulse is a self-hosted, single-owner dashboard for tracking HTTP and HTTPS a
 
 Install from the eventual approved artifact. Verified environments cover PHP 8.3/8.4, SQLite WAL and MySQL 8.0. Commercial hosting and MariaDB remain unverified. Scheduled checks, alerts, scheduled dispatch and pruning start disabled. Preserve the app key and verify backups. [Installation](../README.md) · [Deployment](DEPLOYMENT.md)
 
+Use one application host with database or local file sessions and a private shared local session-lock directory. Multi-host deployment is unsupported. Existing owners sign in again after upgrading from before idle deadlines. Rebuild configuration caches after session settings change, and require fresh authentication on restored environments. [Session ADR](decisions/ADR-0007-owner-idle-session-extension.md)
+
 Synchronous DNS can block past a scheduling boundary. Ambiguous SMTP acknowledgements can result in duplicate provider acceptance. Report vulnerabilities through the private security channel. [Changelog](../CHANGELOG.md) · [Security policy](../SECURITY.md)
 
 **Before publication** Pin the approved candidate and artifact, confirm the version and HTTP user agent, review license notices and archive checksums, and finalize support and conduct routing.

@@ -33,6 +33,8 @@ Phase 04 approval is effective. P05-01 is authorized. The maintainer reviews eac
 
 The [preliminary engineering audit](../audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md) preserves the original WCAG 2.1 SC 2.2.1 failure. The [secure timing remediation](../decisions/ADR-0007-owner-idle-session-extension.md) has regression coverage. The independent [manual walkthrough](../audits/P05_05_MANUAL_WALKTHROUGH.md) remains unexecuted.
 
+Use the [engineering handoff](../audits/P05_ENGINEERING_HANDOFF.md) for the final session review, operator retest and formal release procedures.
+
 [ADR-0005](../decisions/ADR-0005-phase-03-accessibility-release-gate.md) records the maintainer's amendment and its exact deferred scope. Phase 03 conditional functional acceptance took effect through PR #15. FR-7 remains a release requirement.
 
 Close this gate only when all of the following are recorded:

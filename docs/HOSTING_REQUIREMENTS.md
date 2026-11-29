@@ -102,6 +102,12 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 
 ---
 
+### 3.9 Owner sessions and deployment topology
+
+- Deploy one application host with `SESSION_DRIVER=database` (default) or `file` on a supported local filesystem. The `array` driver belongs to isolated in-process tests. Multi-host deployments are unsupported, even with a shared database. Exclusive local `flock` must work across the host's PHP web workers.
+- Share the same private, writable `storage/framework/session-locks/` directory among active workers. On POSIX, grant directory access only to the intended web identity or group. On Windows, verify equivalent NTFS ACLs. Preserve the directory while workers are active and drain workers before replacing or relocating storage.
+- `SESSION_LIFETIME` defaults to 120 minutes and accepts positive whole minutes. Rebuild configuration caches after changing driver, lifetime or filesystem paths. Sessions from before the idle-deadline implementation require a new sign-in. Treat session rows and files as sensitive data and discard them on restore before opening restored service to traffic. [Deployment runbook](DEPLOYMENT.md) · [Session ADR](decisions/ADR-0007-owner-idle-session-extension.md)
+
 ## 4. Known Hosting Limitations & Measurable Targets
 
 1. **Process and memory limits.** Verify PHP CLI execution, memory, process limits and availability of the PHP subprocess used by setup. Measure on the intended host before advertising support.

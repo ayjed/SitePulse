@@ -243,6 +243,8 @@ erDiagram
 
 ## 5. Architectural Decision Records (ADRs)
 
+Owner session timing uses one application host, database or local file sessions, and private local filesystem locks shared by PHP workers. The web guard, idle deadline and page-bound CSRF token govern protected actions. [Deployment requirements](HOSTING_REQUIREMENTS.md#39-owner-sessions-and-deployment-topology)
+
 - [ADR-0001: Application Stack and Dependency Compatibility](decisions/ADR-0001-stack.md)
 - [ADR-0002: Safe HTTP Client and SSRF Protection](decisions/ADR-0002-safe-http-client.md)
 - [ADR-0003: Database Storage Strategy, Concurrency, and Data Retention](decisions/ADR-0003-data-retention-and-storage.md)

@@ -38,6 +38,7 @@ Running uptime checks for your own sites and APIs should not require complex tel
 - **PHP `8.3` or `8.4`** with `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `session`, `tokenizer`, `xml` (plus `zip`), and `pdo_sqlite` (default setup and test suite) or `pdo_mysql` (MySQL setup).
 - **Composer `2.7+`** (lockfile maintains Symfony `7.4` LTS compatibility for PHP `8.3`+).
 - **Node.js `^20.19.0 || >=22.12.0` and npm** (required by locked Vite `7.x`).
+- **Single application host.** Use database sessions by default or local file sessions. Every PHP web worker needs the same private, writable `storage/framework/session-locks/` directory on a local filesystem with exclusive `flock` support. Multi-host deployments are unsupported. Existing owners sign in again when upgrading from before the idle-deadline change. Rebuild Laravel configuration caches after changing session settings. [Hosting requirements](docs/HOSTING_REQUIREMENTS.md#39-owner-sessions-and-deployment-topology) · [Deployment and restore](docs/DEPLOYMENT.md)
 
 > [!IMPORTANT]
 > **Windows Smart App Control note:** Official `windows.php.net` PHP ZIP builds are unsigned. On Windows 11 systems enforcing Smart App Control (`VerifiedAndReputableDesktop`), unsigned DLLs such as `php_pdo_sqlite.dll`, `php_openssl.dll`, or `php_fileinfo.dll` may be blocked (`CodeIntegrity 3033`/`3077`/`3118`). Do **not** disable Windows security protections; use WSL2 Ubuntu, a Linux Docker container, or a trusted code-signed PHP runtime.

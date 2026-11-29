@@ -1,9 +1,14 @@
 <?php
 
+use App\Http\Middleware\RequireOwnerPageToken;
+use App\Models\Monitor;
 use App\Models\User;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Livewire\Mechanisms\HandleRequests\HandleRequests;
 use Symfony\Component\Process\Process;
 
 uses(RefreshDatabase::class);
@@ -43,6 +48,13 @@ test('database session status reports default timing without writing the record 
     expect(config('session.lifetime'))->toBe(120);
     [$id, $token] = signInForTiming($this);
     $session = DB::table('sessions')->where('id', $id)->first();
+    $expiredId = str_repeat('x', 40);
+    DB::table('sessions')->insert([
+        'id' => $expiredId,
+        'payload' => '',
+        'last_activity' => now()->subMinutes(121)->timestamp,
+    ]);
+    config(['session.lottery' => [1, 1]]);
     $this->travel(4)->minutes();
     $this->postJson('/session/status', headers: ['X-CSRF-TOKEN' => $token])
         ->assertOk()
@@ -53,6 +65,42 @@ test('database session status reports default timing without writing the record 
             'warning_seconds' => 300,
         ]);
     expect(DB::table('sessions')->where('id', $id)->first())->toEqual($session);
+    expect(DB::table('sessions')->where('id', $expiredId)->exists())->toBeTrue();
+});
+
+test('owner mutations require a page token even for trusted same-origin requests', function () {
+    [$id, $token, $owner] = signInForTiming($this);
+    $monitor = Monitor::factory()->for($owner)->create();
+    $this->app->bind(PreventRequestForgery::class, static function ($app) {
+        return new class($app, $app->make('encrypter')) extends RequireOwnerPageToken
+        {
+            protected function runningUnitTests()
+            {
+                return false;
+            }
+        };
+    });
+
+    $xsrfHeader = encrypt(CookieValuePrefix::create('XSRF-TOKEN', app('encrypter')->getKey()).$token, false);
+    $headers = ['Sec-Fetch-Site' => 'same-origin', 'X-XSRF-TOKEN' => $xsrfHeader];
+    $paths = [
+        '/logout',
+        route('monitors.pause', $monitor, absolute: false),
+        '/'.ltrim(app(HandleRequests::class)->getUpdateUri(), '/'),
+    ];
+
+    foreach ($paths as $path) {
+        $response = $this->postJson($path, headers: $headers + ['X-CSRF-TOKEN' => 'obsolete-page-token'])
+            ->assertStatus(419);
+        expect($response->headers->get('Cache-Control'))->toContain('private', 'no-store');
+        timingNewRequest();
+        $this->postJson($path, headers: $headers)->assertStatus(419);
+        timingNewRequest();
+    }
+    expect(DB::table('sessions')->where('id', $id)->value('user_id'))->toBe($owner->id)
+        ->and($monitor->fresh()->status)->toBe($monitor->status);
+    $this->post('/logout', ['_token' => $token], $headers)->assertRedirect('/login');
+    expect(DB::table('sessions')->where('id', $id)->exists())->toBeFalse();
 });
 
 test('owner can explicitly extend repeatedly without automatic deadline changes', function () {

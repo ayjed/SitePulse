@@ -19,6 +19,14 @@
             </form>
         </div>
     </section>
+    <section hidden tabindex="-1" aria-labelledby="session-check-title"
+        class="mx-auto my-4 max-w-2xl rounded-lg border border-stone-500 bg-white px-4 py-4 dark:bg-stone-900"
+        data-session-unconfirmed>
+        <h1 id="session-check-title" class="text-lg font-semibold">Check your session</h1>
+        <p class="mt-2">SitePulse could not verify your session. Check your connection and try again.</p>
+        <button type="button" class="mt-3 min-h-[44px] rounded-md border border-stone-500 px-3 py-2 font-semibold hover:underline"
+            data-session-retry>Check session again</button>
+    </section>
     <section hidden tabindex="-1" aria-labelledby="session-ended-title"
         class="mx-auto my-4 max-w-2xl rounded-lg border border-stone-500 bg-white px-4 py-4 dark:bg-stone-900"
         data-session-expired>

@@ -1,6 +1,6 @@
 # P05-05 manual accessibility walkthrough
 
-**Status** Human-reported M8 retests and supplementary M8-A–G observations from 2026-12-04 are documented in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). For the original M8 session, the maintainer reports verifying the candidate before and after testing, but no separate SHA was captured for every individual test. For the supplementary session, the maintainer confirmed the expected candidate and a clean working tree before testing. The supplementary report contains conflicting countdown-interruption and BFCache observations; M8 criteria remain incomplete, and M1–M7/M9 have not been recorded as complete. The release gate remains open. The next practical manual task is M1. Record the exact candidate commit before any future manual testing.
+**Status** Automated M1 observations and maintainer-reported M1 checklist results, along with human-reported M8 retests and supplementary M8-A–G observations from 2026-12-04, are documented in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). The M1 manual report totals 35/35 workflow checks passed, not 35 satisfied WCAG criteria; it lacks exact spoken transcripts and per-test candidate captures. Automated M1 evidence does not substitute for the human/Narrator checks. The public landing-page purpose and unnamed check-history table remain review items. For the original M8 session, the maintainer reports verifying the candidate before and after testing, but no separate SHA was captured for every individual test. For the supplementary session, the maintainer confirmed the expected candidate and a clean working tree before testing. The supplementary report contains conflicting countdown-interruption and BFCache observations. M1 remains incomplete at criterion level; M2–M7/M9 are not recorded as complete. The release gate remains open. The next practical task is a focused M1 follow-up. Record the exact candidate commit before any future manual testing.
 
 ## Start the isolated fixture
 
@@ -38,6 +38,12 @@ Write down the step ID, WCAG criterion, commit, browser and AT versions, theme, 
 2. Listen to the page title and use heading, landmark and link navigation. Expect a meaningful H1 and reading order, names for controls, the configured page language and quiet decorative art. Observe whether navigation stays consistent.
 3. Tab from the start of each authenticated page. Activate the skip link. Expect focus to enter main content. In the monitor table, use AT table commands rather than Tab alone. Verify the caption, column and row headers and that View/Edit/Pause/Resume speak the monitor name.
 4. Save a monitor. Record page title, heading, discovery of the confirmation and the actual spoken result. Compare this navigation with the in-place statuses in M3.
+
+### M1 evidence update (2026-12-04)
+
+The maintainer reported 35/35 checks passed across the five checklist groups: page titles/headings (5), landmarks/links/skip navigation (8), tables (7), monitor-save/status announcements (6), and public/guest/empty states (9). This is a reported workflow checklist count, not a WCAG criterion pass count. The coding agent separately recorded automated Playwright observations for 12 populated and empty route/state samples; exact titles, `lang="en"` observations, visible heading hierarchy, landmarks, skip-link focus, action names, table structures and status semantics are in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md).
+
+Keep the evidence sources distinct. The manual report supplies no exact Narrator transcripts, per-test candidate captures, browser/AT versions, viewport, theme, zoom, or language-of-parts observations. The automated accessibility snapshot did not expose a name for the check-history table, while the maintainer reported it understandable. The public page's generic `Let's get started` heading and framework onboarding content remain a product-presentation and criterion-specific review item despite the reported understandable-purpose pass. Neither observation is a confirmed WCAG failure or resolution.
 
 ## M2 — Keyboard, sign-in and field errors
 

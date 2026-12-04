@@ -1,6 +1,6 @@
 # P05-05 WCAG 2.1 A/AA evidence matrix
 
-**Status** Gate OPEN. No human or assistive-technology run has been recorded.
+**Status** Gate OPEN. Human-reported M8 retests from 2026-12-04 are recorded below; the results are not independently reproduced and do not complete the M8 criteria or the release gate.
 **Source baseline** `18185325cd7a2e7945bb43f348fcd160cdef34a1` on main.
 **Prior draft** `f732fae51d4a5c492c5de605b78073eb11848a27`, CI [46195265387](https://github.com/ayjed/SitePulse/actions/runs/46195265387).
 **Technical corrections** Review the exact head of [draft PR #24](https://github.com/ayjed/SitePulse/pull/24). Pin the candidate again after fixes and review prior to manual sign-off.
@@ -63,3 +63,39 @@ The original review recorded 28 PASS, 12 N/A, 6 automated-only and 4 pending at 
 There are 50 A/AA criteria. Criterion 1.4.6 is **Contrast (Enhanced)** at AAA and outside this matrix. Counts are 39 Review, 10 N/A and 1 Satisfied by note. Full human and AT verification remains open. [WCAG 2.1](https://www.w3.org/TR/WCAG21/) · [Timing Adjustable](https://www.w3.org/WAI/WCAG21/Understanding/timing-adjustable.html)
 
 Record the final candidate, results, deficiencies, retests and applicable scope before asking @ayjed to approve closure. [ADR-0005](../decisions/ADR-0005-phase-03-accessibility-release-gate.md)
+
+## M8 human-reported retests (2026-12-04)
+
+**Evidence status:** Human-reported observations, not independently reproduced by the coding agent. They are supplemental evidence for M8, not a completed walkthrough or a change to the matrix dispositions.
+
+**Reported environment**
+
+- Windows 11 Pro 25H2, OS build 26200.10075; WSL2 Ubuntu 24.04.5 LTS; native Ubuntu repository filesystem.
+- PHP 8.3.6 NTS; Node.js v22.23.5; Microsoft Edge 158.0.4370.45, 64-bit. Windows Narrator was enabled where specified; its standalone version was not recorded.
+- Environment evidence timestamp: `2026-12-04T15:08:07+01:00`.
+- Temporary isolated browser fixture; one-minute session lifetime; configuration caching enabled. The testing server was stopped after testing, and a clean working tree was confirmed after testing.
+- The maintainer reports verifying the candidate before and after the testing session: HEAD `4653ae6cece294a2665c3351331f7345829ed610`, branch `audit/phase-05-accessibility-verification`, working tree clean. No separate SHA capture was recorded for every individual test, and there was no continuous independent monitoring of the repository during testing.
+
+**Reported checks: 52 successful, zero new reported failures**
+
+- **Session extension, Narrator disabled (5):** Warning appeared; session extended; unsaved draft preserved; keyboard focus restored; reported response window was 30 seconds.
+- **Session extension, Narrator enabled (6):** Warning appeared; Narrator announced its title and description; no repeated countdown speech interruptions; session extended; unsaved draft preserved; focus restored, demonstrated by typing without clicking or pressing Tab. The reported response window was 30 seconds.
+- **Draft persistence and expiration (8):** Extension did not save the draft; explicit monitor update saved `Timing draft`; session expired without extension; sign-in-again dialog appeared; expired editing form disappeared; Narrator announced expiration; Go to sign in worked by keyboard; saved monitor name remained `Timing draft`.
+- **Multiple-tab synchronization (8):** Both tabs opened; extension succeeded in Tab B; Tab A recognized the extended session; both unsaved drafts were preserved; sign-out succeeded in Tab B; Tab A detected the ended session and removed authenticated editing content.
+- **Sleep and offline recovery (10):** Laptop resumed after sleep; expiry was detected and the editing form removed; offline verification failure was detected and authenticated content concealed; Check your session appeared and Check session again was keyboard accessible; connectivity restoration before expiry recovered the session, unsaved draft and focus. Offline testing used Microsoft Edge DevTools network simulation, not a physical network interruption.
+- **Browser Back navigation (6):** Sign-out completed; Back did not expose authenticated content and showed an appropriate sign-in or expiration screen; a second scenario expired successfully and Back did not expose authenticated content; Narrator announced the resulting screen appropriately.
+- **Theme, zoom and contrast (9):** Light and dark theme warnings were readable and functional; warning was accessible at 200% and 400% browser zoom with no clipped or overlapping warning text; buttons and text were usable/readable with a Windows contrast theme; keyboard focus indicators were clearly visible; Narrator announced the warning appropriately.
+
+**M8 criterion coverage and remaining evidence**
+
+| Criterion | What these reports support | What remains open |
+|---|---|---|
+| 2.2.1 Timing Adjustable (A) | The warning and keyboard extension were reported successful; a 30-second response window was reported; an unsaved draft remained unsaved until explicit update; expiry and sign-in recovery were exercised. | Timing was manually reported, not instrumented. The candidate was verified before and after the session, but not separately captured for every test. Keep the criterion in Review pending complete candidate-specific evidence. |
+| 2.4.2 Page Titled (A) | Narrator reportedly announced the warning title and description and announced resulting screens appropriately. | Exact speech was not transcribed, and the report does not confirm the browser document title for each relevant state. |
+| 3.1.1 Language of Page (A) | No direct M8 observation of the rendered page language was supplied. | Verify the page language for the owner, warning, expiry and sign-in states; the report does not support this criterion. |
+| 3.3.1 Error Identification (A) | The expiry flow reportedly removed the expired form and presented sign-in again. | No specific invalid-field/error-summary identification was reported. The expiry outcome alone does not establish this criterion. |
+| 4.1.3 Status Messages (AA) | Narrator reportedly announced the warning title/description and expiration; countdown speech did not repeatedly interrupt. | Exact announcements were not transcribed. Announcement of extension success and offline retry/recovery status was not specifically reported. |
+
+Other explicit limitations: actual browser back-forward cache restoration was not confirmed; the contrast-theme readability observation does not establish numerical contrast compliance; and the reported 200%/400% browser zoom checks concern the warning, not full-page native text enlargement or whole-site reflow. An earlier unsuccessful focus-restoration observation remains part of the history; it was not reproduced during the successful December 4 retests, and no confirmed root cause is attributed to it. The full automated suite was not reported as rerun in native Ubuntu. No passwords or other credentials are included here.
+
+These results do not close M8, any matrix criterion, the accessibility release gate, or Phase 05. Complete the remaining M8 evidence and M1–M7/M9 on a pinned candidate; retest any confirmed issue and obtain separate maintainer approval.

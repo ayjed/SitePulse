@@ -1,6 +1,6 @@
 # P05-05 manual accessibility walkthrough
 
-**Status** Human-reported M8 retests from 2026-12-04 are documented in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). The maintainer reports verifying the candidate before and after the session; no separate SHA capture was recorded for every individual test. This is partial evidence only: M8 criterion gaps remain, and M1–M7/M9 have not been recorded as complete. The release gate remains open. Record the exact candidate commit before any future manual testing.
+**Status** Human-reported M8 retests and supplementary M8-A–G observations from 2026-12-04 are documented in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). For the original M8 session, the maintainer reports verifying the candidate before and after testing, but no separate SHA was captured for every individual test. For the supplementary session, the maintainer confirmed the expected candidate and a clean working tree before testing. The supplementary report contains conflicting countdown-interruption and BFCache observations; M8 criteria remain incomplete, and M1–M7/M9 have not been recorded as complete. The release gate remains open. The next practical manual task is M1. Record the exact candidate commit before any future manual testing.
 
 ## Start the isolated fixture
 

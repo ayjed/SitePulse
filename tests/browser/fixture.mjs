@@ -18,7 +18,7 @@ async function loopbackPort() {
     return port;
 }
 
-export async function startSite(empty) {
+export async function startSite(empty, { sessionLifetime = 120, cacheConfig = false } = {}) {
     await stat('public/build/manifest.json');
     const viteHot = await stat('public/hot').catch(error => {
         if (error.code !== 'ENOENT') throw error;
@@ -46,9 +46,14 @@ export async function startSite(empty) {
         DB_CONNECTION: 'sqlite',
         DB_DATABASE: database,
         SESSION_DRIVER: 'file',
+        SESSION_LIFETIME: String(sessionLifetime),
         CACHE_STORE: 'array',
         QUEUE_CONNECTION: 'sync',
         MAIL_MAILER: 'array',
+        SITEPULSE_SCHEDULED_CHECKS_ENABLED: 'false',
+        SITEPULSE_ALERTS_ENABLED: 'false',
+        SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED: 'false',
+        SITEPULSE_PRUNE_CHECKS_ENABLED: 'false',
         BCRYPT_ROUNDS: '4',
     };
     const invoke = (...args) => execFileSync('php', [...phpOptions, 'tests/browser/site.php', ...args], { env, encoding: 'utf8' });
@@ -60,6 +65,7 @@ export async function startSite(empty) {
         await writeFile(database, '', { mode: 0o600 });
         await writeFile(join(directory, 'browser-fixture'), '', { mode: 0o600 });
         invoke('setup', empty ? 'empty' : 'populated');
+        if (cacheConfig) invoke('cache-config');
         server = spawn('php', [...phpOptions, '-S', '127.0.0.1:' + port, '-t', 'public', 'tests/browser/site.php'], { env, stdio: 'ignore' });
         await expect.poll(async () => {
             try {
@@ -73,6 +79,7 @@ export async function startSite(empty) {
             password,
             state: () => JSON.parse(invoke('state')),
             resolve: () => invoke('resolve'),
+            ageOwnerSession: seconds => Number(invoke('age-owner-session', String(seconds))),
             stop: async () => {
                 if (server.exitCode === null && server.signalCode === null) {
                     const closed = once(server, 'exit');
@@ -91,8 +98,10 @@ export async function startSite(empty) {
 
 export const test = base.extend({
     emptySite: [false, { option: true }],
-    site: async ({ emptySite }, use) => {
-        const site = await startSite(emptySite);
+    sessionLifetime: [120, { option: true }],
+    cacheConfig: [false, { option: true }],
+    site: async ({ emptySite, sessionLifetime, cacheConfig }, use) => {
+        const site = await startSite(emptySite, { sessionLifetime, cacheConfig });
         try {
             await use(site);
         } finally {

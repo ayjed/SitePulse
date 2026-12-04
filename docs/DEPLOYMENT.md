@@ -13,6 +13,7 @@
 - Confirm **Composer 2.7+** (unless deploying a pre-built release package) and build-host **Node.js `^20.19.0 || >=22.12.0` + npm** for asset compilation.
 - Confirm direct outbound HTTP/HTTPS connectivity (ports `80`, `443`, `8080`, `8443`), DNS resolution, and an up-to-date CA bundle (`curl` and PHP OpenSSL).
 - Confirm **1-minute system cron** access running PHP CLI as an identity aligned with web-SAPI write permissions on `storage/`, `bootstrap/cache/`, and `database/` (for SQLite WAL).
+- Deploy the web app on one host and keep its `storage/framework/session-locks/` on a private writable local filesystem where PHP workers can take exclusive `flock` locks. Use the same lock directory for every active worker. Use `SESSION_DRIVER=database` for production. File sessions are supported on a suitable local filesystem. Multi-host deployments and network filesystem locking are unsupported.
 - Verify whether your host enforces OS application-control policies (see [Windows Smart App Control note](HOSTING_REQUIREMENTS.md#33-development-workstation-caveat-windows-smart-app-control)).
 
 ---
@@ -32,6 +33,8 @@ composer check-platform-reqs --no-dev --lock
 ```
 
 Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first.
+
+Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache after edits. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
 
 ---
 
@@ -105,6 +108,7 @@ SESSION_SECURE_COOKIE=true
    chmod 0640 database/database.sqlite   # SQLite only; match group to shared web/CLI group
    ```
    On Windows hosts, configure restrictive NTFS ACLs (remove broad `Everyone` / `Users` write grants) because PHP `chmod()` does not enforce POSIX modes.
+   Verify the intended PHP web identity can create and exclusively lock files in `storage/framework/session-locks/`. Apply a restrictive directory mode or equivalent ACL and keep runtime storage beyond the public document root. Do not replace or remove lock files while workers run.
 3. **Build production caches** after editing `.env`:
    ```bash
    php artisan config:cache
@@ -153,6 +157,8 @@ If restored files or `.env` point to a new path or database and Laravel continue
 php artisan config:clear
 php artisan config:cache
 ```
+
+During an isolated restore, discard session rows or file sessions before accepting traffic and require fresh sign-in. A full database backup may contain session rows and deserves the same confidentiality as other authentication data. Session lock files contain no durable data. Leave them out of backups and let replacement workers create a private lock directory on the target.
 
 ---
 
@@ -211,7 +217,7 @@ Run `php artisan config:cache` after each `.env` change.
 
 ### Safe Redeployment / Upgrade
 1. Take a verified SQLite WAL-safe or MySQL backup and confirm `.env` (`APP_KEY`) backup exists.
-2. Enable maintenance mode: `php artisan down` (returns HTTP `503`).
+2. Enable maintenance mode: `php artisan down` (returns HTTP `503`). Drain active PHP web workers before switching code or a storage path. Keep a common lock directory until the old workers have finished.
 3. Deploy updated source, run `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`, and sync matching `public/build/` assets.
 4. Run `php artisan migrate --force --no-interaction`.
 5. Clear stale caches and rebuild production caches:
@@ -222,11 +228,14 @@ Run `php artisan config:cache` after each `.env` change.
    php artisan view:cache
    php artisan event:cache
    ```
-6. Resume traffic: `php artisan up`, then run an authenticated `/up` + `/login` + `/dashboard` smoke test.
+6. Resume traffic: `php artisan up`, then run the `/up`, `/login` and authenticated `/dashboard` smoke tests. An upgrade from before the idle-deadline implementation requires every existing owner session to sign in again. Verify the effective session settings in the target configuration cache.
 
 ### Rollback
 - **Application rollback:** Put site in maintenance (`php artisan down`), restore the prior release directory + matching `public/build/` + `.env` (`APP_KEY` preserved), run `php artisan optimize:clear && php artisan config:cache && php artisan route:cache && php artisan view:cache`, then `php artisan up`.
 - **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
+- Drain workers and clear copied session state on rollback before resuming service. Verify fresh owner sign-in against the rolled-back code and assets.
+
+During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#formal-p05-06-deployment-retest)
 
 ---
 

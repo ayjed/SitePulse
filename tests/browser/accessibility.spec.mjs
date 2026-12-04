@@ -13,6 +13,102 @@ async function reflows(page, label) {
     expect.soft(fits, label + ' document fits viewport').toBe(true);
 }
 
+test('public landing page reflows and passes selected axe rules in both themes', async ({ page, site }) => {
+    await page.setViewportSize({ width: 320, height: 630 });
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await page.goto(site.url);
+        await expect(page.getByRole('main')).toBeVisible();
+        await scan(page, 'Public landing page in ' + colorScheme);
+        await reflows(page, 'Public landing page in ' + colorScheme);
+    }
+});
+
+test('row actions identify their monitor in accessible names', async ({ page, site }) => {
+    await login(page, site);
+    await page.goto(site.url + '/monitors');
+    const row = page.getByRole('row', { name: /Empty monitor/ });
+    await expect(row.getByRole('rowheader')).toContainText('Empty monitor');
+    await expect(row.getByRole('link', { name: 'View Empty monitor' })).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Edit Empty monitor' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Pause Empty monitor' })).toBeVisible();
+});
+
+test('password visibility exposes one clear keyboard action', async ({ page, site }) => {
+    await page.goto(site.url + '/login');
+    const toggle = page.getByRole('button', { name: 'Show password' });
+    await toggle.press('Space');
+    await expect(page.getByRole('button', { name: 'Hide password' })).toBeFocused();
+    await expect(page.locator('#password')).toHaveAttribute('type', 'text');
+    await expect(page.getByRole('button', { name: 'Hide password' })).not.toHaveAttribute('aria-pressed', /./);
+    await page.keyboard.press('Enter');
+    await expect(toggle).toBeFocused();
+    await expect(page.locator('#password')).toHaveAttribute('type', 'password');
+});
+
+async function tabTo(page, control) {
+    for (let count = 0; count < 35; count++) {
+        if (await control.evaluate(element => element === document.activeElement)) {
+            await expect(control).toHaveCSS('outline-style', 'solid');
+            return;
+        }
+        await page.keyboard.press('Tab');
+    }
+    throw new Error('Control was not reached in the keyboard sequence.');
+}
+
+test('owner can complete monitor creation, editing and sign-out using only the keyboard', async ({ page, site }) => {
+    await page.goto(site.url + '/login');
+    await tabTo(page, page.getByLabel('Email address'));
+    await page.keyboard.insertText('owner@example.test');
+    await tabTo(page, page.locator('#password'));
+    await page.keyboard.insertText(site.password);
+    await tabTo(page, page.getByRole('button', { name: 'Sign In', exact: true }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await tabTo(page, page.getByRole('link', { name: 'Add Monitor' }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/monitors\/create$/);
+    const name = page.getByLabel('Monitor Name');
+    await tabTo(page, name);
+    await page.keyboard.insertText('Keyboard fixture');
+    await tabTo(page, page.getByLabel('Target URL'));
+    await page.keyboard.insertText('https://keyboard.example.test/');
+    await tabTo(page, page.getByRole('button', { name: 'Save Monitor' }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Keyboard fixture' })).toBeVisible();
+    await tabTo(page, page.getByRole('link', { name: 'Edit', exact: true }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/edit$/);
+    await tabTo(page, name);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.insertText('Keyboard edit');
+    await tabTo(page, page.getByRole('button', { name: /save|update/i }));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Keyboard edit' })).toBeVisible();
+    await tabTo(page, page.getByRole('button', { name: 'Sign Out' }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/login$/);
+});
+
+test('history stays usable with WCAG text spacing and forced colors in both orientations', async ({ page, site }) => {
+    await login(page, site);
+    await page.emulateMedia({ forcedColors: 'active' });
+    for (const viewport of [{ width: 320, height: 640 }, { width: 640, height: 320 }]) {
+        await page.setViewportSize(viewport);
+        await page.goto(site.url + '/monitors/1');
+        await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+        const summary = page.locator('summary').filter({ hasText: /latency/i });
+        await tabTo(page, summary);
+        await page.keyboard.press('Enter');
+        const table = page.getByRole('table', { name: /latency samples/i });
+        await expect(table.getByRole('cell', { name: 'No data', exact: true })).toBeVisible();
+        await expect(table.getByRole('cell', { name: '0 ms', exact: true })).toBeVisible();
+        await expect(table.getByRole('cell', { name: '1,000,000 ms', exact: true })).toBeVisible();
+        await reflows(page, 'Spaced history in forced colors at ' + viewport.width);
+    }
+});
+
 async function fieldBoundary(control, surface) {
     const ratio = await control.evaluate((field, selector) => {
         const canvas = document.createElement('canvas');

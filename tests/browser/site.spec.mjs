@@ -99,6 +99,7 @@ test('dashboard refresh and history interactions stay synchronized under overlap
     expect(response.ok()).toBe(true);
     expect(response.headers()['cache-control']).toMatch(/no-store/);
     await expect(status.getByRole('button', { name: 'Refresh' })).toBeFocused();
+    await expect(status.getByRole('status')).toHaveText('Monitor request finished.');
     await status.getByRole('link', { name: /^Payments/ }).press('Enter');
     await expect(page.getByText('80%', { exact: true })).toHaveCount(3);
     await expect(page.getByText('65 completed checks', { exact: true })).toHaveCount(3);
@@ -136,6 +137,7 @@ test('dashboard refresh and history interactions stay synchronized under overlap
         held.release();
     }
     await expect(next).toHaveAttribute('aria-disabled', 'false');
+    await expect(page.getByRole('status').filter({ hasText: 'History request finished.' })).toHaveCount(1);
     await expect(cutoff).toHaveAttribute('datetime', originalCutoff);
     const table = page.getByRole('region', { name: 'Check history' }).getByRole('table');
     await expect(table.getByText('0 ms', { exact: true })).toHaveCount(0);
@@ -202,6 +204,11 @@ test('monitor navigation is bounded and a stale signed-out tab cannot refresh', 
     const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
     await expect(refresh).toHaveAttribute('aria-disabled', 'false');
     await expect(monitors.getByRole('listitem')).toHaveCount(15);
+    const captured = page.waitForRequest(update, { timeout: 10_000 });
+    await refresh.press('Enter');
+    const priorRefresh = await captured;
+    await expect(refresh).toHaveAttribute('aria-disabled', 'false');
+
     await page.getByRole('button', { name: 'Next page' }).press('Enter');
     await expect(monitors.getByRole('listitem')).toHaveCount(3);
     await expect(monitors.getByRole('link').last()).toHaveText('Additional monitor 12');
@@ -211,9 +218,24 @@ test('monitor navigation is bounded and a stale signed-out tab cannot refresh', 
     await other.goto(site.url + '/dashboard');
     await other.getByRole('button', { name: /sign out/i }).click();
     await expect(other).toHaveURL(/\/login$/);
-    const response = page.waitForResponse(update);
-    await refresh.press('Enter');
-    const rejected = await response;
+    await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+    await expect(refresh).toHaveCount(0);
+    await expect(monitors).toHaveCount(0);
+
+    // Check server rejection independently of the client removing the controls.
+    const options = {
+        headers: { 'X-Livewire': 'true' },
+        maxRedirects: 0,
+    };
+    const payload = priorRefresh.postDataJSON();
+    const stale = await page.request.post(priorRefresh.url(), { ...options, data: payload });
+    expect(stale.status()).toBe(419);
+
+    const guestToken = await other.locator('input[name="_token"]').inputValue();
+    const rejected = await page.request.post(priorRefresh.url(), {
+        ...options,
+        data: { ...payload, _token: guestToken },
+    });
     expect(rejected.status()).toBe(302);
     expect(rejected.headers().location).toBe(site.url + '/login');
 });

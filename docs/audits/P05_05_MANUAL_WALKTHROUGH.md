@@ -1,6 +1,6 @@
 # P05-05 manual accessibility walkthrough
 
-**Status** Not run. The release gate remains open. Record the exact candidate commit before testing. [Criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md)
+**Status** Human-reported M8 retests from 2026-12-04 are documented in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). The maintainer reports verifying the candidate before and after the session; no separate SHA capture was recorded for every individual test. This is partial evidence only: M8 criterion gaps remain, and M1–M7/M9 have not been recorded as complete. The release gate remains open. Record the exact candidate commit before any future manual testing.
 
 ## Start the isolated fixture
 

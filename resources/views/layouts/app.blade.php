@@ -7,11 +7,15 @@
 
         <title>@yield('title', config('app.name', 'SitePulse'))</title>
 
+        <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+        <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+        <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+
         @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
             @vite(['resources/css/app.css', 'resources/js/app.js'])
         @endif
     </head>
-    <body class="min-h-screen bg-stone-50 text-stone-900 antialiased dark:bg-stone-950 dark:text-stone-100">
+    <body class="min-h-screen bg-[var(--sp-bg-canvas)] text-[var(--sp-text-primary)] antialiased">
         @if (request()->routeIs('dashboard', 'monitors.*'))
             @include('partials.owner-session-warning')
             <div id="owner-session-content">

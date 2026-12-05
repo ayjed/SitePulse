@@ -185,7 +185,7 @@ test('owner can create, list, view, edit, pause, resume, and delete monitors wit
     $this->actingAs($owner)->get(route('monitors.index'))
         ->assertOk()
         ->assertSee('https://api.example.test/healthz')
-        ->assertSee('Unknown');
+        ->assertSee('Not checked');
 
     // Edit page + update configuration
     $this->actingAs($owner)->get(route('monitors.edit', $monitor))
@@ -580,3 +580,31 @@ test('pause and resume enforce scheduling eligibility, preserve telemetry cleanl
     expect($counters->dnsCalls)->toBe(0);
     expect($counters->httpCalls)->toBe(0);
 });
+
+test('monitors index renders neutral accessible status badges for all six lifecycle states without changing persisted enum values', function (
+    MonitorStatus $status,
+    string $expectedLabel,
+) {
+    $owner = User::factory()->owner()->create();
+    $monitor = Monitor::factory()->for($owner)->create([
+        'name' => 'Badge State '.$status->value,
+        'status' => $status,
+        'is_active' => $status !== MonitorStatus::PAUSED,
+    ]);
+
+    $response = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee($monitor->name)
+        ->assertSee($expectedLabel)
+        ->assertSee('data-status-badge="'.$status->value.'"', false)
+        ->assertSee('sp-status-badge', false);
+
+    expect($monitor->fresh()->status)->toBe($status);
+})->with([
+    'not checked' => [MonitorStatus::UNKNOWN, 'Not checked'],
+    'operational' => [MonitorStatus::OPERATIONAL, 'Operational'],
+    'degraded' => [MonitorStatus::PENDING_DOWN, 'Degraded'],
+    'down' => [MonitorStatus::DOWN, 'Down'],
+    'down recovering' => [MonitorStatus::PENDING_RECOVERY, 'Down · recovering'],
+    'paused' => [MonitorStatus::PAUSED, 'Paused'],
+]);

@@ -71,9 +71,7 @@
                                         </div>
                                     </th>
                                     <td class="px-4 py-4">
-                                        <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold {{ $monitor->status->badgeClasses() }}">
-                                            {{ $monitor->status->label() }}
-                                        </span>
+                                        <x-monitor-status-badge :status="$monitor->status" />
                                     </td>
                                     <td class="px-4 py-4 text-stone-700 dark:text-stone-300">
                                         {{ $monitor->check_interval_minutes }}m / {{ $monitor->timeout_seconds }}s

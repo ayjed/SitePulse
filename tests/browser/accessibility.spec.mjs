@@ -243,3 +243,104 @@ test('detail remains readable with 200% root text sizing at 320 CSS pixels', asy
         [...table.querySelectorAll('th, td')].filter(cell => cell.scrollWidth > cell.clientWidth).map(cell => cell.tagName)));
     expect(clipped).toEqual([]);
 });
+
+test('batch 1 brand logo, self-hosted fonts, favicons and neutral status badges meet light, dark and forced-colors checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.origin !== site.url && url.protocol !== 'data:') {
+            externalRequests.push(request.url());
+        }
+    });
+
+    await login(page, site);
+
+    for (const faviconPath of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
+        const res = await page.request.get(site.url + faviconPath);
+        expect(res.status(), faviconPath).toBe(200);
+    }
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, forcedColors: 'none', reducedMotion: 'reduce' });
+
+        for (const path of ['/dashboard', '/monitors']) {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(site.url + path);
+            await page.evaluate(() => document.fonts.ready);
+
+            const loadedFonts = await page.evaluate(() =>
+                [...document.fonts].filter(font => font.status === 'loaded').map(font => `${font.family}:${font.weight}`)
+            );
+            expect(loadedFonts).toContain('Inter:400');
+            expect(loadedFonts).toContain('Inter:500');
+            expect(loadedFonts).toContain('Inter:700');
+            if (path === '/monitors') {
+                expect(loadedFonts).toContain('Roboto Mono:400');
+            }
+
+            const logoBox = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'SitePulse' }).locator('svg').boundingBox();
+            expect(logoBox?.width ?? 0).toBeGreaterThan(15);
+            expect(logoBox?.height ?? 0).toBeGreaterThan(15);
+
+            const badgeAudit = await page.locator('[data-status-badge]').evaluateAll(badges => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const luminance = color => {
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, 1, 1);
+                    const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => {
+                        const c = v / 255;
+                        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+                    });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const contrast = (fg, bg) => {
+                    const l1 = luminance(fg);
+                    const l2 = luminance(bg);
+                    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                };
+
+                return badges.map(badge => {
+                    const style = getComputedStyle(badge);
+                    const rect = badge.getBoundingClientRect();
+                    const svg = badge.querySelector('svg');
+                    const shape = svg?.querySelector('circle, rect');
+                    const shapeStyle = shape ? getComputedStyle(shape) : null;
+                    const indicatorColor = shapeStyle
+                        ? (shape.hasAttribute('stroke') ? shapeStyle.stroke : shapeStyle.fill)
+                        : null;
+                    return {
+                        status: badge.dataset.statusBadge,
+                        text: badge.textContent.trim(),
+                        height: Math.round(rect.height),
+                        borderWidth: parseFloat(style.borderTopWidth),
+                        hasSvg: Boolean(svg && svg.getAttribute('aria-hidden') === 'true'),
+                        textContrast: contrast(style.color, style.backgroundColor),
+                        indicatorContrast: indicatorColor ? contrast(indicatorColor, style.backgroundColor) : null,
+                    };
+                });
+            });
+
+            expect(badgeAudit.length).toBeGreaterThanOrEqual(6);
+            for (const item of badgeAudit) {
+                expect(item.height).toBeGreaterThanOrEqual(24);
+                expect(item.borderWidth).toBeGreaterThanOrEqual(1);
+                expect(item.hasSvg).toBe(true);
+                expect(item.textContrast, `${path} ${colorScheme} ${item.status} text contrast`).toBeGreaterThanOrEqual(4.5);
+                expect(item.indicatorContrast, `${path} ${colorScheme} ${item.status} indicator contrast`).toBeGreaterThanOrEqual(3);
+            }
+
+            await scan(page, `Batch 1 ${path} (${colorScheme})`);
+            await reflows(page, `Batch 1 ${path} (${colorScheme})`);
+        }
+    }
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors');
+    const forcedBadges = await page.locator('[data-status-badge]').count();
+    expect(forcedBadges).toBeGreaterThanOrEqual(6);
+    await reflows(page, 'Batch 1 /monitors forced-colors 320px');
+
+    expect(externalRequests).toEqual([]);
+});

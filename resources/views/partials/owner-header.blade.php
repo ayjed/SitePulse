@@ -4,9 +4,9 @@
             <a
                 href="{{ route('dashboard') }}"
                 @if (request()->routeIs('dashboard')) aria-current="page" @endif
-                class="min-h-[44px] inline-flex items-center text-base font-semibold text-stone-950 hover:underline dark:text-stone-50"
+                class="min-h-[44px] inline-flex items-center rounded-[var(--sp-radius-control)] hover:opacity-90"
             >
-                {{ config('app.name', 'SitePulse') }}
+                <x-sitepulse-logo variant="horizontal" size="sm" :label="config('app.name', 'SitePulse')" />
             </a>
 
             <a

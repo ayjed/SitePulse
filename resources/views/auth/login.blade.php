@@ -5,8 +5,10 @@
 @section('body')
     <div class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
         <header class="mb-8">
-            <p class="text-sm font-semibold tracking-wide text-stone-600 uppercase dark:text-stone-400">
-                <a href="{{ url('/') }}" class="hover:underline">{{ config('app.name', 'SitePulse') }}</a>
+            <p>
+                <a href="{{ url('/') }}" class="inline-flex min-h-[44px] items-center rounded-[var(--sp-radius-control)] hover:opacity-90">
+                    <x-sitepulse-logo variant="horizontal" size="sm" :label="config('app.name', 'SitePulse')" />
+                </a>
             </p>
         </header>
 

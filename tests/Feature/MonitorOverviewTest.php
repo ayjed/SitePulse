@@ -102,9 +102,15 @@ test('overview keyset pages are bounded and stable and forged cursors cannot esc
         ->call('showPage', (new Cursor(['unexpected' => 1]))->encode())
         ->assertSee('Overview item 01');
 
-    expect($queries)->toHaveCount(5);
+    expect($queries)->toHaveCount(10);
+    $keysetQueries = array_values(array_filter($queries, static fn (string $sql): bool => str_contains(strtolower($sql), 'limit 16')));
+    $summaryQueries = array_values(array_filter($queries, static fn (string $sql): bool => str_contains(strtolower($sql), 'group by')));
+
+    expect($keysetQueries)->toHaveCount(5)
+        ->and($summaryQueries)->toHaveCount(5);
+
     foreach ($queries as $sql) {
-        expect(strtolower($sql))->toContain('limit 16', 'user_id')->not->toContain('offset');
+        expect(strtolower($sql))->toContain('user_id')->not->toContain('offset');
     }
 });
 
@@ -173,7 +179,9 @@ test('dashboard responses and authorized Livewire updates are private and perfor
         ->assertOk()
         ->assertJsonStructure(['components' => [['snapshot', 'effects' => ['html']]]]);
 
-    expect($updated->json('components.0.effects.html'))->toContain($monitor->name, 'Down')->not->toContain('Operational');
+    expect($updated->json('components.0.effects.html'))
+        ->toContain($monitor->name, 'Down', 'data-status-badge="down"')
+        ->not->toContain('data-status-badge="operational"');
     foreach ([$dashboard, $updated] as $response) {
         expect($response->headers->get('Cache-Control'))->toContain('no-store', 'private');
     }
@@ -198,8 +206,107 @@ test('a transient read error is announced without leaking details and can be ret
 
     Livewire::actingAs($owner)->test(MonitorOverview::class)
         ->assertSee('Monitor status is temporarily unavailable')
+        ->assertSee('Summary unavailable')
         ->assertDontSee('private driver information')
         ->call('$refresh')
         ->assertSee('Monitor after recovery')
-        ->assertDontSee('Monitor status is temporarily unavailable');
+        ->assertDontSee('Monitor status is temporarily unavailable')
+        ->assertDontSee('Summary unavailable');
+});
+
+test('dashboard computes accurate grouped summary metrics across all six lifecycle states, paused unchecked monitors, and owner isolation', function () {
+    $owner = User::factory()->owner()->create();
+    $outsider = User::factory()->create();
+
+    Monitor::factory()->count(4)->operational()->for($owner)->create();
+    Monitor::factory()->pendingDown()->for($owner)->create();
+    Monitor::factory()->count(2)->down()->for($owner)->create();
+    Monitor::factory()->pendingRecovery()->for($owner)->create();
+    // Paused without any prior check (`last_checked_at = null`)
+    Monitor::factory()->paused()->for($owner)->create(['last_checked_at' => null]);
+    // Paused with a prior completed check (`last_checked_at != null`)
+    Monitor::factory()->paused()->for($owner)->create(['last_checked_at' => '2026-12-01 09:00:00']);
+    // Unchecked active monitors (`status = unknown`, `last_checked_at = null`)
+    Monitor::factory()->count(2)->unknown()->for($owner)->create(['last_checked_at' => null]);
+
+    // Outsider records must never affect the owner's counts or rendered URLs
+    Monitor::factory()->count(5)->operational()->for($outsider)->create(['url' => 'https://foreign-only.example.test/secret']);
+    Monitor::factory()->count(3)->down()->for($outsider)->create();
+
+    $queries = [];
+    DB::listen(function ($event) use (&$queries): void {
+        if (preg_match('/\bfrom\s+[`"]?monitors\b/i', $event->sql)) {
+            $queries[] = $event->sql;
+        }
+    });
+
+    $response = $this->actingAs($owner)->get(route('dashboard'))->assertOk();
+    $html = $response->getContent();
+
+    // Verify bounded query budget: 1 paginated list query + 1 grouped aggregate query = 2 queries total
+    expect($queries)->toHaveCount(2);
+
+    // Total = 4 (op) + 4 (down & degraded: 1+2+1) + 2 (paused) + 2 (unknown) = 12
+    // Telemetry checked (last_checked_at IS NOT NULL) = 4 + 4 + 1 (checked paused) = 9
+    // Never checked (last_checked_at IS NULL) = 1 (unchecked paused) + 2 (unknown) = 3
+    $response->assertSee('Overview of your website monitors and their current status.')
+        ->assertSee('9 checked · 3 never checked · 2 awaiting check')
+        ->assertSee('Latest successful check')
+        ->assertSee('1 degraded · 2 down · 1 recovering')
+        ->assertSee('1 checked · 1 never checked')
+        ->assertDontSee('foreign-only.example.test');
+
+    expect($html)
+        ->toMatch('/data-summary-value="total"[^>]*>.*?12.*?<\/p>/s')
+        ->toMatch('/data-summary-value="operational"[^>]*>.*?4.*?<\/p>/s')
+        ->toMatch('/data-summary-value="down_and_degraded"[^>]*>.*?4.*?<\/p>/s')
+        ->toMatch('/data-summary-value="paused"[^>]*>.*?2.*?<\/p>/s');
+});
+
+test('dashboard renders empty summary zeroes cleanly and never misrepresents summary failures as zero', function () {
+    $owner = User::factory()->owner()->create();
+
+    $emptyHtml = $this->actingAs($owner)->get(route('dashboard'))->assertOk()->getContent();
+    expect($emptyHtml)
+        ->toContain('No monitors configured yet')
+        ->toContain('No monitors configured')
+        ->toContain('No operational monitors')
+        ->toContain('None down or degraded')
+        ->toContain('None paused')
+        ->not->toContain('Summary unavailable');
+
+    Monitor::factory()->operational()->for($owner)->create(['name' => 'Visible list row']);
+
+    $failGroupQuery = true;
+    DB::connection()->beforeExecuting(function (string $sql) use (&$failGroupQuery): void {
+        if ($failGroupQuery && str_contains(strtolower($sql), 'group by')) {
+            $failGroupQuery = false;
+
+            throw new QueryException('test', $sql, [], new RuntimeException('synthetic summary failure'));
+        }
+    });
+
+    Livewire::actingAs($owner)->test(MonitorOverview::class)
+        ->assertSee('Visible list row')
+        ->assertSee('Summary unavailable')
+        ->assertSee('aria-label="Unavailable"', false)
+        ->call('$refresh')
+        ->assertDontSee('Summary unavailable')
+        ->assertSee('1 checked · 0 not checked');
+});
+
+test('monitor overview renders monitor urls safely as escaped plain text without external anchor links', function () {
+    $owner = User::factory()->owner()->create();
+    $monitor = Monitor::factory()->operational()->for($owner)->create([
+        'name' => 'Portal Endpoint',
+        'url' => 'https://portal.example.test/status?q=<script>alert(1)</script>',
+    ]);
+
+    $response = $this->actingAs($owner)->get(route('dashboard'))->assertOk();
+    $content = $response->getContent();
+
+    $response->assertSee($monitor->url)
+        ->assertDontSee('<script>alert(1)</script>', false);
+
+    expect($content)->not->toContain('href="https://portal.example.test');
 });

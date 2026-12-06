@@ -5,6 +5,7 @@ use App\Enums\IncidentStatus;
 use App\Livewire\MonitorDetail;
 use App\Models\Monitor;
 use App\Models\User;
+use App\Support\Dashboard\LatencyChart;
 use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\Contracts\MultiTransportDriverInterface;
@@ -364,4 +365,62 @@ test('detail shows a generic recoverable error without exposing database details
     Livewire::actingAs($owner)->test(MonitorDetail::class, ['monitor' => $monitor])
         ->assertSee('Monitor history is temporarily unavailable.')->assertDontSee('sensitive-connection-canary')
         ->call('refreshSnapshot')->assertSee('Observed-check uptime')->assertDontSee('Monitor history is temporarily unavailable.');
+});
+
+test('detail names the check history table, omits bridging segments across missing latency samples, and shows tls status without extra queries', function () {
+    $owner = User::factory()->owner()->create();
+    $now = CarbonImmutable::parse('2026-11-28 12:00:00', 'UTC');
+    $this->actingAs($owner)->travelTo($now);
+
+    $httpsMonitor = Monitor::factory()->for($owner)->create([
+        'name' => 'TLS Checked Service',
+        'url' => 'https://tls.example.test/health',
+        'last_checked_at' => $now->subMinute(),
+        'last_status_code' => 200,
+        'last_latency_ms' => 115,
+        'tls_expires_at' => $now->addDays(45),
+        'tls_last_checked_at' => $now->subMinute(),
+    ]);
+
+    foreach ([[180, 100], [120, 140], [60, null], [0, 120]] as [$offset, $latency]) {
+        $httpsMonitor->checkResults()->create([
+            'checked_at' => $now->subSeconds($offset),
+            'status' => $latency === null ? CheckResultStatus::FAILURE : CheckResultStatus::SUCCESS,
+            'status_code' => $latency === null ? 503 : 200,
+            'latency_ms' => $latency,
+        ]);
+    }
+
+    $html = $this->actingAs($owner)->get(route('monitors.show', $httpsMonitor))
+        ->assertOk()
+        ->assertSee('<caption class="sr-only">Check history</caption>', false)
+        ->assertSee('Valid')
+        ->assertSee('Jan 12, 2027 12:00:00 UTC')
+        ->assertSee('HTTP 200')
+        ->assertSee('115 ms')
+        ->getContent();
+
+    // Only one contiguous segment (100 -> 140) should render; the missing check at offset 60 breaks the path before 120 ms.
+    $chart = LatencyChart::from(
+        $httpsMonitor->checkResults()->orderByDesc('checked_at')->orderByDesc('id')->get(['id', 'checked_at', 'latency_ms'])
+    );
+    expect($chart['missingCount'])->toBe(1)
+        ->and($chart['segments'])->toHaveCount(1)
+        ->and($html)->toContain('1 check missing latency');
+
+    $httpMonitor = Monitor::factory()->for($owner)->create([
+        'name' => 'Plain HTTP Service',
+        'url' => 'http://plain.example.test/health',
+    ]);
+    $this->actingAs($owner)->get(route('monitors.show', $httpMonitor))
+        ->assertOk()
+        ->assertSee('Not applicable (HTTP)');
+
+    $unverifiedHttps = Monitor::factory()->for($owner)->create([
+        'name' => 'Unverified HTTPS Service',
+        'url' => 'https://unverified.example.test/health',
+    ]);
+    $this->actingAs($owner)->get(route('monitors.show', $unverifiedHttps))
+        ->assertOk()
+        ->assertSee('Not verified yet');
 });

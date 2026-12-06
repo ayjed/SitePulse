@@ -92,7 +92,7 @@ test('tabs can extend together and a completed sign out revokes both views', asy
     }));
     expect(await results).toEqual([200, 200]);
     await expect(field).toHaveValue('Draft across tabs');
-    await other.getByRole('button', { name: 'Sign Out', exact: true }).click();
+    await other.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(other.getByRole('heading', { name: 'Owner Sign In' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
     await expect(field).toHaveCount(0);
@@ -127,7 +127,7 @@ test('failed or delayed renewal cannot report success after sign out', async ({ 
     const other = await page.context().newPage();
     try {
         await loadEdit(other, site);
-        await other.getByRole('button', { name: 'Sign Out', exact: true }).click();
+        await other.getByRole('button', { name: 'Sign out', exact: true }).click();
         await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
     } finally {
         deliver();

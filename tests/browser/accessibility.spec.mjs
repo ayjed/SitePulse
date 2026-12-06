@@ -86,7 +86,7 @@ test('owner can complete monitor creation, editing and sign-out using only the k
     await tabTo(page, page.getByRole('button', { name: /save|update/i }));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Keyboard edit' })).toBeVisible();
-    await tabTo(page, page.getByRole('button', { name: 'Sign Out' }));
+    await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/login$/);
 });
@@ -145,9 +145,15 @@ for (const colorScheme of ['light', 'dark']) {
             await reflows(page, 'Dashboard and status badges');
 
             await page.goto(site.url + '/monitors');
-            await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
-            await scan(page, 'Monitor management table');
-            await reflows(page, 'Monitor management table');
+            if (width >= 768) {
+                await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+                await expect(page.getByRole('list', { name: /configured monitors/i })).toHaveCount(0);
+            } else {
+                await expect(page.getByRole('list', { name: /configured monitors/i })).toBeVisible();
+                await expect(page.getByRole('table', { name: /configured/i })).toHaveCount(0);
+            }
+            await scan(page, 'Monitor management list');
+            await reflows(page, 'Monitor management list');
 
             await page.goto(site.url + '/monitors/create');
             await scan(page, 'Create form');
@@ -199,8 +205,7 @@ test('keyboard tab order reaches detail actions and the first table can scroll l
     const controls = [
         page.getByRole('link', { name: /skip to/i }),
         page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'SitePulse' }),
-        page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Monitors' }),
-        page.getByRole('button', { name: 'Sign Out' }),
+        page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Menu' }),
         page.getByRole('link', { name: 'All monitors' }),
         page.getByRole('link', { name: 'Edit', exact: true }),
         page.getByRole('button', { name: 'Pause Monitor' }),
@@ -242,4 +247,512 @@ test('detail remains readable with 200% root text sizing at 320 CSS pixels', asy
     const clipped = await page.getByRole('table').evaluateAll(tables => tables.flatMap(table =>
         [...table.querySelectorAll('th, td')].filter(cell => cell.scrollWidth > cell.clientWidth).map(cell => cell.tagName)));
     expect(clipped).toEqual([]);
+});
+
+test('batch 1 brand logo, self-hosted fonts, favicons and neutral status badges meet light, dark and forced-colors checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.origin !== site.url && url.protocol !== 'data:') {
+            externalRequests.push(request.url());
+        }
+    });
+
+    await login(page, site);
+
+    for (const faviconPath of ['/favicon.ico', '/favicon.svg', '/apple-touch-icon.png']) {
+        const res = await page.request.get(site.url + faviconPath);
+        expect(res.status(), faviconPath).toBe(200);
+    }
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, forcedColors: 'none', reducedMotion: 'reduce' });
+
+        for (const path of ['/dashboard', '/monitors']) {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(site.url + path);
+            await page.evaluate(() => document.fonts.ready);
+
+            const loadedFonts = await page.evaluate(() =>
+                [...document.fonts].filter(font => font.status === 'loaded').map(font => `${font.family}:${font.weight}`)
+            );
+            expect(loadedFonts).toContain('Inter:400');
+            expect(loadedFonts).toContain('Inter:500');
+            expect(loadedFonts).toContain('Inter:700');
+            if (path === '/monitors') {
+                expect(loadedFonts).toContain('Roboto Mono:400');
+            }
+
+            const logoBox = await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'SitePulse' }).locator('svg').boundingBox();
+            expect(logoBox?.width ?? 0).toBeGreaterThan(15);
+            expect(logoBox?.height ?? 0).toBeGreaterThan(15);
+
+            const badgeAudit = await page.locator('[data-status-badge]:visible').evaluateAll(badges => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const luminance = color => {
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, 1, 1);
+                    const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => {
+                        const c = v / 255;
+                        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+                    });
+                    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                };
+                const contrast = (fg, bg) => {
+                    const l1 = luminance(fg);
+                    const l2 = luminance(bg);
+                    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                };
+
+                return badges.map(badge => {
+                    const style = getComputedStyle(badge);
+                    const rect = badge.getBoundingClientRect();
+                    const svg = badge.querySelector('svg');
+                    const shape = svg?.querySelector('circle, rect');
+                    const shapeStyle = shape ? getComputedStyle(shape) : null;
+                    const indicatorColor = shapeStyle
+                        ? (shape.hasAttribute('stroke') ? shapeStyle.stroke : shapeStyle.fill)
+                        : null;
+                    return {
+                        status: badge.dataset.statusBadge,
+                        text: badge.textContent.trim(),
+                        height: Math.round(rect.height),
+                        borderWidth: parseFloat(style.borderTopWidth),
+                        hasSvg: Boolean(svg && svg.getAttribute('aria-hidden') === 'true'),
+                        textContrast: contrast(style.color, style.backgroundColor),
+                        indicatorContrast: indicatorColor ? contrast(indicatorColor, style.backgroundColor) : null,
+                    };
+                });
+            });
+
+            expect(badgeAudit.length).toBeGreaterThanOrEqual(6);
+            for (const item of badgeAudit) {
+                expect(item.height).toBeGreaterThanOrEqual(24);
+                expect(item.borderWidth).toBeGreaterThanOrEqual(1);
+                expect(item.hasSvg).toBe(true);
+                expect(item.textContrast, `${path} ${colorScheme} ${item.status} text contrast`).toBeGreaterThanOrEqual(4.5);
+                expect(item.indicatorContrast, `${path} ${colorScheme} ${item.status} indicator contrast`).toBeGreaterThanOrEqual(3);
+            }
+
+            await scan(page, `Batch 1 ${path} (${colorScheme})`);
+            await reflows(page, `Batch 1 ${path} (${colorScheme})`);
+        }
+    }
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors');
+    const forcedBadges = await page.locator('[data-status-badge]:visible').count();
+    expect(forcedBadges).toBeGreaterThanOrEqual(6);
+    await reflows(page, 'Batch 1 /monitors forced-colors 320px');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 2 public landing and responsive owner shell meet layout, keyboard, escape, and theme checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    // Public landing page across breakpoints and themes
+    for (const width of [1440, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url);
+            await expect(page.getByRole('heading', { level: 1, name: /know when your/i })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'View on GitHub' })).toBeVisible();
+            if (width >= 768) {
+                await expect(page.getByText('Owner (owner@example.test)')).toBeVisible();
+            } else {
+                await expect(page.getByText('Owner (owner@example.test)')).toBeHidden();
+            }
+
+            // Showcase cards stay strictly non-focusable and ornamental
+            const fakeFocusables = await page.locator('[aria-hidden="true"] a, [aria-hidden="true"] button, [aria-hidden="true"] [tabindex]').count();
+            expect(fakeFocusables).toBe(0);
+
+            await scan(page, `Batch 2 landing ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 2 landing ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Public mobile drawer open, Escape dismissal & focus restoration
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.goto(site.url);
+    const publicToggle = page.locator('[data-mobile-nav-toggle]');
+    await expect(publicToggle).toHaveAccessibleName('Open menu');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'false');
+    await publicToggle.press('Enter');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(publicToggle).toHaveAccessibleName('Close menu');
+    await expect(publicToggle).toBeFocused();
+    await expect(page.locator('#public-mobile-nav').getByRole('link', { name: 'Features' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(publicToggle).toHaveAccessibleName('Open menu');
+    await expect(publicToggle).toBeFocused();
+
+    // Authenticated owner shell responsive navigation across breakpoints & forced colors
+    await login(page, site);
+
+    for (const width of [1440, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(site.url + '/dashboard');
+        const primaryNav = page.getByRole('navigation', { name: 'Primary' });
+        await expect(primaryNav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+        await expect(primaryNav.getByRole('link', { name: 'Monitors' })).not.toHaveAttribute('aria-current', 'page');
+        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+        await scan(page, `Batch 2 owner shell ${width}px /dashboard`);
+        await reflows(page, `Batch 2 owner shell ${width}px /dashboard`);
+    }
+
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 760 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors');
+            const toggle = page.locator('[data-mobile-nav-toggle]');
+            await expect(toggle).toHaveAccessibleName('Menu');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+            await toggle.press('Space');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+            await expect(toggle).toHaveAccessibleName('Close menu');
+            await expect(toggle).toBeFocused();
+            await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Monitors' })).toHaveAttribute('aria-current', 'page');
+            await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+            await scan(page, `Batch 2 owner shell expanded ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 2 owner shell expanded ${width}px (${colorScheme})`);
+            await page.keyboard.press('Escape');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            await expect(toggle).toHaveAccessibleName('Menu');
+            await expect(toggle).toBeFocused();
+        }
+    }
+
+    // Forced colors + WCAG text spacing verification on mobile owner shell & public landing
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url);
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await reflows(page, 'Batch 2 landing forced-colors + text spacing');
+
+    await page.goto(site.url + '/dashboard');
+    await page.getByRole('button', { name: 'Menu' }).press('Enter');
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await reflows(page, 'Batch 2 owner shell expanded forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 3 dashboard summary metrics, monitor urls, and responsive states meet layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    await login(page, site);
+
+    for (const width of [1440, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/dashboard');
+
+            const summary = page.getByRole('region', { name: 'Monitor summary metrics' });
+            await expect(summary).toBeVisible();
+            await expect(summary).toContainText('18');
+            await expect(summary).toContainText('4 checked · 14 never checked · 13 awaiting check');
+            await expect(summary).toContainText('1 degraded · 1 down · 1 recovering');
+            await expect(summary).toContainText('Monitoring stopped · never checked');
+
+            const statusRegion = page.getByRole('region', { name: 'Monitor status' });
+            await expect(statusRegion).toContainText('https://payments.example.test/');
+            await expect(statusRegion.locator('a[href^="https://"]')).toHaveCount(0);
+
+            await scan(page, `Batch 3 dashboard ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 3 dashboard ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Forced-colors and WCAG text spacing at 320 CSS px
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/dashboard');
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await expect(page.getByRole('region', { name: 'Monitor summary metrics' })).toBeVisible();
+    await reflows(page, 'Batch 3 dashboard 320px forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 4 sign-in, monitor management, inline deletion, validation errors, and forms meet layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    // Sign-in invalid credentials + Light/Dark responsive checks
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(site.url + '/login');
+    await page.getByLabel('Email address').fill('owner@example.test');
+    await page.locator('#password').fill('wrong-synthetic-password');
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(page.getByLabel('Email address')).toHaveAttribute('aria-invalid', 'true');
+    await scan(page, 'Batch 4 login error 320px');
+    await reflows(page, 'Batch 4 login error 320px');
+
+    await login(page, site);
+
+    for (const width of [1440, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors');
+            if (width >= 768) {
+                await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+            } else {
+                const mobileList = page.getByRole('list', { name: /configured monitors/i });
+                await expect(mobileList).toBeVisible();
+                await expect(mobileList.locator('li')).toHaveCount(18);
+                await expect(mobileList.getByRole('link', { name: /^Payments/ })).toBeVisible();
+            }
+            const duplicateIds = await page.evaluate(() => {
+                const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+                return ids.length - new Set(ids).size;
+            });
+            expect(duplicateIds).toBe(0);
+            await scan(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
+
+            await page.goto(site.url + '/monitors/create');
+            await expect(page.getByRole('heading', { name: 'Add Monitor' })).toBeVisible();
+            await scan(page, `Batch 4 /monitors/create ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 4 /monitors/create ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Mobile card inline deletion disclosure on /monitors at 320px without horizontal scrolling
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce', forcedColors: 'none' });
+    await page.goto(site.url + '/monitors');
+    const card12 = page.getByRole('list', { name: /configured monitors/i }).getByRole('listitem').filter({ hasText: 'Additional monitor 12' });
+    await expect(card12.getByRole('link', { name: 'View Additional monitor 12' })).toBeVisible();
+    await expect(card12.getByRole('link', { name: 'Edit Additional monitor 12' })).toBeVisible();
+    await expect(card12.getByRole('button', { name: 'Pause Additional monitor 12' })).toBeVisible();
+    await card12.locator('summary[aria-label="Delete Additional monitor 12"]').press('Enter');
+    await expect(card12.getByText('Delete this monitor?')).toBeVisible();
+    await card12.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page).toHaveURL(/\/monitors$/);
+    await expect(page.getByRole('status').filter({ hasText: 'Monitor deleted.' })).toBeVisible();
+    await expect(page.locator('summary[aria-label="Delete Additional monitor 12"]')).toHaveCount(0);
+
+    // Forced colors + WCAG text spacing on validation errors at 320px
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors/1/edit');
+    await page.getByLabel('Target URL').fill('http://127.0.0.1/blocked');
+    await page.getByRole('button', { name: 'Update Monitor' }).click();
+    await expect(page.getByRole('alert')).toBeFocused();
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await reflows(page, 'Batch 4 validation edit 320px forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 5 monitor detail, named tables, latency plot/table switching, and mobile monitors cards pass layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    await login(page, site);
+
+    for (const width of [1440, 1024, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors/1');
+
+            if (width >= 768) {
+                await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+            } else {
+                await expect(page.getByRole('link', { name: 'All monitors' })).toBeVisible();
+            }
+
+            await expect(page.getByRole('heading', { name: 'Observed-check uptime' })).toBeVisible();
+            await expect(page.locator('[data-latency-plot]')).toBeVisible();
+            await expect(page.getByRole('table', { name: 'Check history' })).toBeVisible();
+            await expect(page.getByRole('table', { name: 'Incident history' })).toBeVisible();
+
+            const summary = page.locator('summary').filter({ hasText: 'Latency data table' });
+            await summary.press('Enter');
+            await expect(summary).toBeFocused();
+            await expect(page.getByRole('table', { name: 'Latency samples in chronological order' })).toBeVisible();
+
+            const duplicateIds = await page.evaluate(() => {
+                const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+                return ids.length - new Set(ids).size;
+            });
+            expect(duplicateIds).toBe(0);
+
+            await scan(page, `Batch 5 /monitors/1 ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 5 /monitors/1 ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Empty / missing history & telemetry state at 320px
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce', forcedColors: 'none' });
+    await page.goto(site.url + '/monitors/2');
+    await expect(page.getByText('No check samples yet.')).toBeVisible();
+    await expect(page.getByText('No recorded checks yet.')).toBeVisible();
+    await expect(page.getByText('No incidents match this filter.')).toBeVisible();
+    await expect(page.getByText('Not verified yet')).toBeVisible();
+    await scan(page, 'Batch 5 empty history 320px dark');
+    await reflows(page, 'Batch 5 empty history 320px dark');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('monitor action states preserve >=4.5:1 opaque contrast across themes and forced-colors delete borders', async ({ page, site }) => {
+    await login(page, site);
+
+    const measureContrast = async (locator) => locator.evaluate(button => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const luminance = color => {
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => {
+                const c = v / 255;
+                return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(button);
+        const l1 = luminance(style.color);
+        const l2 = luminance(style.backgroundColor);
+        return {
+            ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05),
+            opacity: style.opacity,
+            color: style.color,
+            backgroundColor: style.backgroundColor,
+            outlineStyle: style.outlineStyle,
+            outlineWidth: parseFloat(style.outlineWidth),
+            borderTopWidth: parseFloat(style.borderTopWidth),
+            borderTopStyle: style.borderTopStyle,
+        };
+    });
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ colorScheme, forcedColors: 'none', reducedMotion: 'reduce' });
+        await page.goto(site.url + '/monitors');
+
+        const resumeButton = page.getByRole('button', { name: 'Resume paused' });
+        await expect(resumeButton).toBeVisible();
+
+        // Normal state
+        const normal = await measureContrast(resumeButton);
+        expect(normal.opacity).toBe('1');
+        expect(normal.ratio, `Resume normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Hover state
+        await resumeButton.hover();
+        await expect.poll(async () => (await measureContrast(resumeButton)).backgroundColor).not.toBe(normal.backgroundColor);
+        const hovered = await measureContrast(resumeButton);
+        expect(hovered.opacity).toBe('1');
+        expect(hovered.ratio, `Resume hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Active state (press on button, drag away before releasing so form does not submit)
+        const box = await resumeButton.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        try {
+            await expect.poll(async () => (await measureContrast(resumeButton)).backgroundColor).not.toBe(hovered.backgroundColor);
+            const active = await measureContrast(resumeButton);
+            expect(active.opacity).toBe('1');
+            expect(active.ratio, `Resume active ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        } finally {
+            await page.mouse.move(1, 1);
+            await page.mouse.up();
+        }
+
+        // Keyboard focus-visible state (focus preceding Edit link, then Tab to Resume)
+        await page.getByRole('link', { name: 'Edit paused' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(resumeButton).toBeFocused();
+        const focused = await measureContrast(resumeButton);
+        expect(focused.opacity).toBe('1');
+        expect(focused.outlineStyle).toBe('solid');
+        expect(focused.outlineWidth).toBeGreaterThanOrEqual(3);
+        expect(focused.ratio, `Resume focus ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Pause normal + hover state
+        const pauseButton = page.getByRole('button', { name: /^Pause Payments/ });
+        const pauseNormal = await measureContrast(pauseButton);
+        expect(pauseNormal.ratio, `Pause normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        await pauseButton.hover();
+        const pauseHover = await measureContrast(pauseButton);
+        expect(pauseHover.opacity).toBe('1');
+        expect(pauseHover.ratio, `Pause hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Index inline delete confirmation normal + hover contrast
+        const desktopRow = page.getByRole('row', { name: /paused/i });
+        await desktopRow.locator('summary[aria-label="Delete paused"]').press('Enter');
+        const confirmDelete = desktopRow.getByRole('button', { name: 'Confirm delete' });
+        await expect(confirmDelete).toBeVisible();
+        const dangerNormal = await measureContrast(confirmDelete);
+        expect(dangerNormal.ratio, `Confirm delete normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        expect(dangerNormal.borderTopWidth).toBeGreaterThanOrEqual(1);
+        await confirmDelete.hover();
+        const dangerHover = await measureContrast(confirmDelete);
+        expect(dangerHover.ratio, `Confirm delete hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Forced-colors confirmation button border + cancel preservation on index and detail
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors');
+    const mobileCard = page.getByRole('list', { name: /configured monitors/i }).getByRole('listitem').filter({ hasText: 'paused' });
+    const mobileDeleteSummary = mobileCard.locator('summary[aria-label="Delete paused"]');
+    await mobileDeleteSummary.press('Enter');
+    const mobileConfirm = mobileCard.getByRole('button', { name: 'Confirm delete' });
+    await expect(mobileConfirm).toBeVisible();
+    const forcedIndex = await measureContrast(mobileConfirm);
+    expect(forcedIndex.borderTopWidth).toBeGreaterThanOrEqual(1);
+    expect(forcedIndex.borderTopStyle).toBe('solid');
+    await mobileDeleteSummary.press('Space');
+    await expect(mobileConfirm).toBeHidden();
+    expect(site.state().some(item => item.name === 'paused')).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(site.url + '/monitors/1');
+    await page.locator('summary').filter({ hasText: 'Delete Monitor' }).press('Enter');
+    const detailConfirm = page.getByRole('button', { name: 'Permanently delete monitor' });
+    await expect(detailConfirm).toBeVisible();
+    const forcedDetail = await measureContrast(detailConfirm);
+    expect(forcedDetail.borderTopWidth).toBeGreaterThanOrEqual(1);
+    expect(forcedDetail.borderTopStyle).toBe('solid');
+    await page.locator('summary').filter({ hasText: 'Cancel deletion' }).press('Space');
+    await expect(detailConfirm).toBeHidden();
+    expect(site.state().some(item => item.id === 1)).toBe(true);
 });

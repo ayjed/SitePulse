@@ -63,14 +63,42 @@
                     </a>
                 </section>
             @else
-                <p class="mt-6 mb-2 text-xs font-medium text-[var(--sp-text-secondary)] md:hidden">
-                    Monitors · scroll horizontally →
-                </p>
+                {{-- Mobile cards (< 768 px) matching approved Figma mobile specification --}}
+                <ul aria-label="Configured monitors" class="mt-6 space-y-3 md:hidden">
+                    @foreach ($monitors as $monitor)
+                        <li class="min-w-0 rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] px-4 py-3.5 shadow-[var(--sp-shadow-1)]">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <h2 class="w-fit min-w-0 max-w-full shrink-0 text-base font-medium leading-6">
+                                    <a
+                                        href="{{ route('monitors.show', $monitor) }}"
+                                        class="inline-flex min-h-[44px] max-w-full items-center rounded-[var(--sp-radius-xs)] py-1 text-[var(--sp-text-primary)] underline decoration-[var(--sp-border-strong)] underline-offset-4 transition-colors hover:text-[var(--sp-text-link)] hover:decoration-current"
+                                    >
+                                        <span class="wrap-anywhere">{{ $monitor->name }}</span>
+                                    </a>
+                                </h2>
+                                <div class="shrink-0">
+                                    <x-monitor-status-badge :status="$monitor->status" />
+                                </div>
+                            </div>
 
+                            <p class="mt-1 wrap-anywhere font-mono text-xs leading-4 text-[var(--sp-text-secondary)]">
+                                {{ $monitor->url }}
+                            </p>
+
+                            <p class="mt-1.5 font-mono text-xs leading-4 text-[var(--sp-text-secondary)]">
+                                {{ $monitor->check_interval_minutes }}m / {{ $monitor->timeout_seconds }}s · Codes {{ $monitor->expected_status_code_min }}–{{ $monitor->expected_status_code_max }}
+                            </p>
+
+                            <x-monitor-actions :monitor="$monitor" id-prefix="mobile" class="mt-3" />
+                        </li>
+                    @endforeach
+                </ul>
+
+                {{-- Desktop table (>= 768 px) matching approved Figma desktop specification --}}
                 <section
                     aria-label="Configured monitors"
                     tabindex="0"
-                    class="overflow-x-auto rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] md:mt-6"
+                    class="mt-6 hidden overflow-x-auto rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] shadow-[var(--sp-shadow-1)] md:block"
                 >
                     <table class="w-full border-collapse text-left text-sm">
                         <caption class="sr-only">Configured HTTP and HTTPS monitors</caption>
@@ -107,122 +135,49 @@
                                         {{ $monitor->expected_status_code_min }}–{{ $monitor->expected_status_code_max }}
                                     </td>
                                     <td class="px-4 py-4 align-middle md:pr-6">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <a
-                                                href="{{ route('monitors.show', $monitor) }}"
-                                                aria-label="View {{ $monitor->name }}"
-                                                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-3 text-xs font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
-                                            >
-                                                View
-                                            </a>
-                                            <a
-                                                href="{{ route('monitors.edit', $monitor) }}"
-                                                aria-label="Edit {{ $monitor->name }}"
-                                                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-3 text-xs font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
-                                            >
-                                                Edit
-                                            </a>
-                                            @if ($monitor->isPaused())
-                                                <form method="POST" action="{{ route('monitors.resume', $monitor) }}">
-                                                    @csrf
-                                                    <button
-                                                        type="submit"
-                                                        aria-label="Resume {{ $monitor->name }}"
-                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-status-success-border)] bg-[var(--sp-status-success-bg)] px-3 text-xs font-medium text-[var(--sp-status-success-fg)] transition-colors hover:opacity-90"
-                                                    >
-                                                        Resume
-                                                    </button>
-                                                </form>
-                                            @else
-                                                <form method="POST" action="{{ route('monitors.pause', $monitor) }}">
-                                                    @csrf
-                                                    <button
-                                                        type="submit"
-                                                        aria-label="Pause {{ $monitor->name }}"
-                                                        class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-status-warning-border)] bg-[var(--sp-status-warning-bg)] px-3 text-xs font-medium text-[var(--sp-status-warning-fg)] transition-colors hover:opacity-90"
-                                                    >
-                                                        Pause
-                                                    </button>
-                                                </form>
-                                            @endif
-                                            <details class="group max-w-full">
-                                                <summary
-                                                    aria-label="Delete {{ $monitor->name }}"
-                                                    class="inline-flex min-h-[44px] cursor-pointer list-none items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-action-secondary-bg)] px-3 text-xs font-medium text-[var(--sp-status-error-fg)] transition-colors hover:bg-[var(--sp-status-error-bg)]"
-                                                >
-                                                    <span class="group-open:hidden">Delete</span>
-                                                    <span class="hidden group-open:inline">Cancel</span>
-                                                </summary>
-                                                <div class="mt-2 min-w-[15rem] max-w-xs rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-status-error-bg)] p-3 text-left">
-                                                    <p class="text-xs font-semibold text-[var(--sp-status-error-fg)]">
-                                                        Delete this monitor?
-                                                    </p>
-                                                    <p id="delete-monitor-{{ $monitor->id }}-warning" class="mt-1 wrap-anywhere text-xs leading-4 text-[var(--sp-text-primary)]">
-                                                        Permanently delete {{ $monitor->name }} ({{ $monitor->url }}). This action cannot be undone.
-                                                    </p>
-                                                    <form
-                                                        method="POST"
-                                                        action="{{ route('monitors.destroy', $monitor) }}"
-                                                        class="mt-2.5"
-                                                        x-data="{ deletionPending: false }"
-                                                        x-on:submit="if (deletionPending) { $event.preventDefault() } else { deletionPending = true }"
-                                                    >
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button
-                                                            type="submit"
-                                                            aria-describedby="delete-monitor-{{ $monitor->id }}-warning"
-                                                            x-bind:disabled="deletionPending"
-                                                            class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] bg-[#B91C1C] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:opacity-60"
-                                                        >
-                                                            Confirm delete
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </details>
-                                        </div>
+                                        <x-monitor-actions :monitor="$monitor" id-prefix="desktop" />
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
-
-                    @if ($monitors instanceof \Illuminate\Contracts\Pagination\CursorPaginator && ($monitors->previousPageUrl() || $monitors->nextPageUrl()))
-                        <nav aria-label="Monitor pages" class="flex flex-wrap gap-3 border-t border-[var(--sp-border-subtle)] px-4 py-4 sm:px-6">
-                            @if ($monitors->previousPageUrl())
-                                <a
-                                    href="{{ $monitors->previousPageUrl() }}"
-                                    class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
-                                >
-                                    Previous page
-                                </a>
-                            @else
-                                <span
-                                    aria-disabled="true"
-                                    class="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-subtle)] bg-[var(--sp-action-disabled-bg)] px-4 text-sm font-medium text-[var(--sp-action-disabled-text)]"
-                                >
-                                    Previous page
-                                </span>
-                            @endif
-
-                            @if ($monitors->nextPageUrl())
-                                <a
-                                    href="{{ $monitors->nextPageUrl() }}"
-                                    class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
-                                >
-                                    Next page
-                                </a>
-                            @else
-                                <span
-                                    aria-disabled="true"
-                                    class="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-subtle)] bg-[var(--sp-action-disabled-bg)] px-4 text-sm font-medium text-[var(--sp-action-disabled-text)]"
-                                >
-                                    Next page
-                                </span>
-                            @endif
-                        </nav>
-                    @endif
                 </section>
+
+                @if ($monitors instanceof \Illuminate\Contracts\Pagination\CursorPaginator && ($monitors->previousPageUrl() || $monitors->nextPageUrl()))
+                    <nav aria-label="Monitor pages" class="mt-4 flex flex-wrap gap-3 rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] px-4 py-4 shadow-[var(--sp-shadow-1)] sm:px-6">
+                        @if ($monitors->previousPageUrl())
+                            <a
+                                href="{{ $monitors->previousPageUrl() }}"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
+                            >
+                                Previous page
+                            </a>
+                        @else
+                            <span
+                                aria-disabled="true"
+                                class="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-subtle)] bg-[var(--sp-action-disabled-bg)] px-4 text-sm font-medium text-[var(--sp-action-disabled-text)]"
+                            >
+                                Previous page
+                            </span>
+                        @endif
+
+                        @if ($monitors->nextPageUrl())
+                            <a
+                                href="{{ $monitors->nextPageUrl() }}"
+                                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)]"
+                            >
+                                Next page
+                            </a>
+                        @else
+                            <span
+                                aria-disabled="true"
+                                class="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-subtle)] bg-[var(--sp-action-disabled-bg)] px-4 text-sm font-medium text-[var(--sp-action-disabled-text)]"
+                            >
+                                Next page
+                            </span>
+                        @endif
+                    </nav>
+                @endif
             @endif
         </main>
     </div>

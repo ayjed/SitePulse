@@ -8,6 +8,7 @@ use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\TransportRequest;
 use App\Support\SafeHttp\TransportResponse;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -608,3 +609,117 @@ test('monitors index renders neutral accessible status badges for all six lifecy
     'down recovering' => [MonitorStatus::PENDING_RECOVERY, 'Down · recovering'],
     'paused' => [MonitorStatus::PAUSED, 'Paused'],
 ]);
+
+test('monitors index renders cursor pagination, inline delete confirmation, and safe unavailable fallback', function () {
+    $owner = User::factory()->owner()->create();
+    $outsider = User::factory()->create();
+
+    $monitors = collect(range(1, 22))->map(fn (int $index) => Monitor::factory()->for($owner)->create([
+        'name' => sprintf('Managed Service %02d', $index),
+        'url' => sprintf('https://service-%02d.example.test/health', $index),
+    ]));
+    Monitor::factory()->for($outsider)->create([
+        'name' => 'Foreign Service Secret',
+        'url' => 'https://foreign-service.example.test/health',
+    ]);
+
+    $pageOne = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('Managed Service 01')
+        ->assertSee('Managed Service 20')
+        ->assertDontSee('Managed Service 21')
+        ->assertDontSee('Foreign Service Secret')
+        ->assertSee('aria-label="Delete Managed Service 01"', false)
+        ->assertSee('Delete this monitor?')
+        ->assertSee('Confirm delete')
+        ->assertSee('Next page');
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $pageOne->getContent(), $match))->toBe(1);
+    $nextUrl = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+
+    $this->actingAs($owner)->get($nextUrl)
+        ->assertOk()
+        ->assertSee('Managed Service 21')
+        ->assertSee('Managed Service 22')
+        ->assertDontSee('Managed Service 20')
+        ->assertSee('Previous page');
+
+    // Malformed cursor gracefully falls back to page one without exceptions
+    $this->actingAs($owner)->get(route('monitors.index', ['cursor' => 'not-a-valid-cursor']))
+        ->assertOk()
+        ->assertSee('Managed Service 01');
+
+    // Transient database failure renders accessible alert instead of crashing
+    $failOnce = true;
+    DB::connection()->beforeExecuting(function (string $sql) use (&$failOnce): void {
+        if ($failOnce && preg_match('/\bfrom\s+[`"]?monitors\b/i', $sql)) {
+            $failOnce = false;
+
+            throw new QueryException('test', $sql, [], new RuntimeException('private driver failure details'));
+        }
+    });
+
+    $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('Configured monitors are temporarily unavailable.')
+        ->assertDontSee('private driver failure details');
+
+    // Inline deletion removes monitor cleanly
+    $target = $monitors->first();
+    $this->actingAs($owner)
+        ->from(route('monitors.index'))
+        ->delete(route('monitors.destroy', $target))
+        ->assertRedirect(route('monitors.index'))
+        ->assertSessionHas('status', 'Monitor deleted.');
+
+    expect($target->fresh())->toBeNull();
+});
+
+test('validation failure retains safe user inputs and associates inline error descriptions on create and edit forms', function () {
+    $owner = User::factory()->owner()->create();
+
+    $createFail = $this->actingAs($owner)
+        ->from(route('monitors.create'))
+        ->followingRedirects()
+        ->post(route('monitors.store'), [
+            'name' => 'Custom Portal Endpoint',
+            'url' => 'http://127.0.0.1:8080/health',
+            'check_interval_minutes' => 15,
+            'timeout_seconds' => 12,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 199,
+            'is_active' => '0',
+        ]);
+
+    $createFail->assertOk()
+        ->assertSee('Please correct the highlighted configuration errors:')
+        ->assertSee('value="Custom Portal Endpoint"', false)
+        ->assertSee('value="http://127.0.0.1:8080/health"', false)
+        ->assertSee('value="12"', false)
+        ->assertSee('value="199"', false)
+        ->assertSee('aria-invalid="true"', false)
+        ->assertSee('id="url-error"', false)
+        ->assertSee('id="max-status-error"', false);
+
+    $monitor = Monitor::factory()->for($owner)->create(['name' => 'Edit Baseline']);
+
+    $editFail = $this->actingAs($owner)
+        ->from(route('monitors.edit', $monitor))
+        ->followingRedirects()
+        ->put(route('monitors.update', $monitor), [
+            'name' => 'Attempted Updated Name',
+            'url' => 'http://10.0.0.5/internal',
+            'check_interval_minutes' => 30,
+            'timeout_seconds' => 9,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 299,
+            'is_active' => '1',
+        ]);
+
+    $editFail->assertOk()
+        ->assertSee('value="Attempted Updated Name"', false)
+        ->assertSee('value="http://10.0.0.5/internal"', false)
+        ->assertSee('id="url-error"', false);
+
+    expect($monitor->fresh()->name)->toBe('Edit Baseline');
+});

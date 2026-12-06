@@ -250,7 +250,7 @@ test('dashboard computes accurate grouped summary metrics across all six lifecyc
     // Telemetry checked (last_checked_at IS NOT NULL) = 4 + 4 + 1 (checked paused) = 9
     // Never checked (last_checked_at IS NULL) = 1 (unchecked paused) + 2 (unknown) = 3
     $response->assertSee('Overview of your website monitors and their current status.')
-        ->assertSee('9 checked · 3 never checked · 2 status Not checked')
+        ->assertSee('9 checked · 3 never checked · 2 awaiting check')
         ->assertSee('Latest successful check')
         ->assertSee('1 degraded · 2 down · 1 recovering')
         ->assertSee('1 checked · 1 never checked')

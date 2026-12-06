@@ -779,3 +779,40 @@ test('monitors index renders mobile cards and desktop table with unique dom ids 
         ->assertSee('https://dup-20.example.test/health')
         ->assertDontSee('https://dup-21.example.test/health');
 });
+
+test('monitor row actions use opaque semantic hover tokens and bordered forced-colors delete buttons while preserving delete guards', function () {
+    $owner = User::factory()->owner()->create();
+    $paused = Monitor::factory()->paused()->for($owner)->create(['name' => 'Paused Worker']);
+    $active = Monitor::factory()->operational()->for($owner)->create(['name' => 'Active Worker']);
+
+    $pausedComponentHtml = Blade::render('<x-monitor-actions :monitor="$monitor" />', ['monitor' => $paused]);
+    $activeComponentHtml = Blade::render('<x-monitor-actions :monitor="$monitor" />', ['monitor' => $active]);
+    expect($pausedComponentHtml)->not->toContain('hover:opacity-90');
+    expect($activeComponentHtml)->not->toContain('hover:opacity-90');
+
+    $indexHtml = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('aria-label="Resume Paused Worker"', false)
+        ->assertSee('aria-label="Pause Active Worker"', false)
+        ->assertSee('--sp-status-success-hover', false)
+        ->assertSee('--sp-status-success-active', false)
+        ->assertSee('--sp-status-warning-hover', false)
+        ->assertSee('--sp-action-danger-border', false)
+        ->assertSee('forced-colors:border-[ButtonText]', false)
+        ->assertSee('deletionPending', false)
+        ->getContent();
+
+    expect($indexHtml)->toContain('name="_method" value="DELETE"');
+
+    $detailHtml = $this->actingAs($owner)->get(route('monitors.show', $paused))
+        ->assertOk()
+        ->assertSee('Permanently delete monitor')
+        ->assertSee('Cancel deletion')
+        ->assertSee('--sp-action-danger-border', false)
+        ->assertSee('forced-colors:border-[ButtonText]', false)
+        ->assertSee('deletionPending', false)
+        ->getContent();
+
+    expect($detailHtml)->toContain('name="_method" value="DELETE"');
+    expect(Monitor::query()->whereKey([$paused->id, $active->id])->count())->toBe(2);
+});

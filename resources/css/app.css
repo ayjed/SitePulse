@@ -123,12 +123,21 @@
     --sp-action-secondary-text: var(--sp-brand-midnight-slate);
     --sp-action-secondary-hover: var(--sp-neutral-slate-100);
     --sp-action-secondary-active: var(--sp-neutral-slate-200);
+    --sp-action-danger-bg: #B91C1C;
+    --sp-action-danger-text: var(--sp-neutral-white);
+    --sp-action-danger-hover: #991B1B;
+    --sp-action-danger-active: #7F1D1D;
+    --sp-action-danger-border: #991B1B;
 
     --sp-status-success-fg: var(--sp-brand-emerald-700);
     --sp-status-success-bg: var(--sp-status-success-bg-light);
+    --sp-status-success-hover: #D1FAE5;
+    --sp-status-success-active: #C7F6DF;
     --sp-status-success-border: var(--sp-brand-emerald-700);
     --sp-status-warning-fg: var(--sp-status-warning-fg-light);
     --sp-status-warning-bg: var(--sp-status-warning-bg-light);
+    --sp-status-warning-hover: #FEF3C7;
+    --sp-status-warning-active: #FDE68A;
     --sp-status-warning-border: var(--sp-status-warning-fg-light);
     --sp-status-error-fg: var(--sp-status-error-fg-light);
     --sp-status-error-bg: var(--sp-status-error-bg-light);
@@ -190,9 +199,13 @@
 
         --sp-status-success-fg: var(--sp-brand-emerald-400);
         --sp-status-success-bg: var(--sp-status-success-bg-dark);
+        --sp-status-success-hover: #063F31;
+        --sp-status-success-active: #064E3B;
         --sp-status-success-border: var(--sp-brand-emerald-400);
         --sp-status-warning-fg: var(--sp-status-warning-fg-dark);
         --sp-status-warning-bg: var(--sp-status-warning-bg-dark);
+        --sp-status-warning-hover: #572B09;
+        --sp-status-warning-active: #78350F;
         --sp-status-warning-border: var(--sp-status-warning-fg-dark);
         --sp-status-error-fg: var(--sp-status-error-fg-dark);
         --sp-status-error-bg: var(--sp-status-error-bg-dark);

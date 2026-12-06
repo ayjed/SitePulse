@@ -148,6 +148,7 @@
     --sp-badge-dot-degraded: #CA6C02;
     --sp-badge-dot-down: #DC2626;
     --sp-badge-dot-recovering: #3B82F6;
+    --sp-showcase-backdrop: #CFF7E5;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -211,6 +212,7 @@
         --sp-badge-dot-degraded: #FBBF24;
         --sp-badge-dot-down: #EF4444;
         --sp-badge-dot-recovering: #60A5FA;
+        --sp-showcase-backdrop: #133D32;
     }
 }
 
@@ -234,6 +236,19 @@
     width: 8px;
     height: 8px;
     flex-shrink: 0;
+}
+
+.sp-showcase-badge .sp-status-badge {
+    min-height: 20px;
+    padding: 2px 7px;
+    gap: 5px;
+    font-size: 0.65rem;
+    line-height: 0.875rem;
+}
+
+.sp-showcase-badge .sp-status-badge__icon {
+    width: 6px;
+    height: 6px;
 }
 
 .skip-link {
@@ -287,6 +302,10 @@
     :where(a:any-link, button, input, select, textarea, summary, [tabindex]):focus-visible {
         outline: 3px solid Highlight;
         outline-offset: 2px;
+    }
+
+    .sp-showcase-backdrop {
+        display: none;
     }
 }
 

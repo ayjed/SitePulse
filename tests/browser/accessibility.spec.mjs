@@ -446,3 +446,47 @@ test('batch 2 public landing and responsive owner shell meet layout, keyboard, e
 
     expect(externalRequests).toEqual([]);
 });
+
+test('batch 3 dashboard summary metrics, monitor urls, and responsive states meet layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    await login(page, site);
+
+    for (const width of [1440, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/dashboard');
+
+            const summary = page.getByRole('region', { name: 'Monitor summary metrics' });
+            await expect(summary).toBeVisible();
+            await expect(summary).toContainText('18');
+            await expect(summary).toContainText('4 checked · 14 never checked · 13 status Not checked');
+            await expect(summary).toContainText('1 degraded · 1 down · 1 recovering');
+            await expect(summary).toContainText('Monitoring stopped · no checks recorded');
+
+            const statusRegion = page.getByRole('region', { name: 'Monitor status' });
+            await expect(statusRegion).toContainText('https://payments.example.test/');
+            await expect(statusRegion.locator('a[href^="https://"]')).toHaveCount(0);
+
+            await scan(page, `Batch 3 dashboard ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 3 dashboard ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Forced-colors and WCAG text spacing at 320 CSS px
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/dashboard');
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await expect(page.getByRole('region', { name: 'Monitor summary metrics' })).toBeVisible();
+    await reflows(page, 'Batch 3 dashboard 320px forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});

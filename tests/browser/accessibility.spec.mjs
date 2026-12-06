@@ -467,9 +467,9 @@ test('batch 3 dashboard summary metrics, monitor urls, and responsive states mee
             const summary = page.getByRole('region', { name: 'Monitor summary metrics' });
             await expect(summary).toBeVisible();
             await expect(summary).toContainText('18');
-            await expect(summary).toContainText('4 checked · 14 never checked · 13 status Not checked');
+            await expect(summary).toContainText('4 checked · 14 never checked · 13 awaiting check');
             await expect(summary).toContainText('1 degraded · 1 down · 1 recovering');
-            await expect(summary).toContainText('Monitoring stopped · no checks recorded');
+            await expect(summary).toContainText('Monitoring stopped · never checked');
 
             const statusRegion = page.getByRole('region', { name: 'Monitor status' });
             await expect(statusRegion).toContainText('https://payments.example.test/');
@@ -487,6 +487,73 @@ test('batch 3 dashboard summary metrics, monitor urls, and responsive states mee
     await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
     await expect(page.getByRole('region', { name: 'Monitor summary metrics' })).toBeVisible();
     await reflows(page, 'Batch 3 dashboard 320px forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 4 sign-in, monitor management, inline deletion, validation errors, and forms meet layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    // Sign-in invalid credentials + Light/Dark responsive checks
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(site.url + '/login');
+    await page.getByLabel('Email address').fill('owner@example.test');
+    await page.locator('#password').fill('wrong-synthetic-password');
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page.getByRole('alert')).toBeFocused();
+    await expect(page.getByLabel('Email address')).toHaveAttribute('aria-invalid', 'true');
+    await scan(page, 'Batch 4 login error 320px');
+    await reflows(page, 'Batch 4 login error 320px');
+
+    await login(page, site);
+
+    for (const width of [1440, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors');
+            await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+            await scan(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
+
+            await page.goto(site.url + '/monitors/create');
+            await expect(page.getByRole('heading', { name: 'Add Monitor' })).toBeVisible();
+            await scan(page, `Batch 4 /monitors/create ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 4 /monitors/create ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Keyboard horizontal scroll & inline deletion disclosure on /monitors at 320px
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce', forcedColors: 'none' });
+    await page.goto(site.url + '/monitors');
+    const scrollRegion = page.getByRole('region', { name: 'Configured monitors' });
+    await scrollRegion.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => scrollRegion.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+
+    const row12 = page.getByRole('row', { name: /Additional monitor 12/ });
+    await row12.locator('summary[aria-label="Delete Additional monitor 12"]').press('Enter');
+    await expect(row12.getByText('Delete this monitor?')).toBeVisible();
+    await row12.getByRole('button', { name: 'Confirm delete' }).click();
+    await expect(page).toHaveURL(/\/monitors$/);
+    await expect(page.getByRole('status').filter({ hasText: 'Monitor deleted.' })).toBeVisible();
+    await expect(page.locator('summary[aria-label="Delete Additional monitor 12"]')).toHaveCount(0);
+
+    // Forced colors + WCAG text spacing on validation errors at 320px
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors/1/edit');
+    await page.getByLabel('Target URL').fill('http://127.0.0.1/blocked');
+    await page.getByRole('button', { name: 'Update Monitor' }).click();
+    await expect(page.getByRole('alert')).toBeFocused();
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await reflows(page, 'Batch 4 validation edit 320px forced-colors + text spacing');
 
     expect(externalRequests).toEqual([]);
 });

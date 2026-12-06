@@ -63,8 +63,10 @@
                         No monitors configured
                     @elseif ($uncheckedTelemetryCount === $notCheckedCount)
                         {{ $checkedCount }} checked · {{ $notCheckedCount }} not checked
+                    @elseif ($notCheckedCount === 0)
+                        {{ $checkedCount }} checked · {{ $uncheckedTelemetryCount }} never checked
                     @else
-                        {{ $checkedCount }} checked · {{ $uncheckedTelemetryCount }} never checked · {{ $notCheckedCount }} status Not checked
+                        {{ $checkedCount }} checked · {{ $uncheckedTelemetryCount }} never checked · {{ $notCheckedCount }} awaiting check
                     @endif
                 </p>
                 <p class="mt-1 hidden text-xs leading-4 text-[var(--sp-text-secondary)]" x-bind:class="{ 'hidden': !refreshingSummary }" aria-hidden="true">
@@ -171,7 +173,7 @@
                     @elseif ($pausedUncheckedCount === 0)
                         Monitoring intentionally stopped
                     @elseif ($pausedUncheckedCount === $pausedCount)
-                        Monitoring stopped · no checks recorded
+                        Monitoring stopped · never checked
                     @else
                         {{ $pausedCount - $pausedUncheckedCount }} checked · {{ $pausedUncheckedCount }} never checked
                     @endif
@@ -271,9 +273,9 @@
                 @foreach ($monitors as $monitor)
                     <li
                         wire:key="monitor-overview-{{ $monitor->id }}"
-                        class="grid grid-cols-1 items-start gap-x-3 gap-y-1.5 px-4 py-4 min-[360px]:grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.55fr)] md:items-center md:gap-4 md:px-6 md:py-3.5"
+                        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 px-4 py-4 md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.55fr)] md:items-center md:gap-4 md:px-6 md:py-3.5"
                     >
-                        <div class="min-w-0 min-[360px]:col-start-1 min-[360px]:row-start-1 md:col-start-1 md:row-start-1">
+                        <div class="w-fit min-w-0 max-w-full shrink-0 md:w-auto">
                             <a
                                 href="{{ route('monitors.show', $monitor) }}"
                                 class="inline-flex min-h-[44px] max-w-full items-center rounded-[var(--sp-radius-xs)] py-1 text-base font-medium leading-6 text-[var(--sp-text-primary)] underline decoration-[var(--sp-border-strong)] underline-offset-4 transition-colors hover:text-[var(--sp-text-link)] hover:decoration-current"
@@ -285,11 +287,11 @@
                             </p>
                         </div>
 
-                        <div class="pt-1 min-[360px]:col-start-2 min-[360px]:row-start-1 min-[360px]:pt-2 md:col-start-2 md:row-start-1 md:pt-0">
+                        <div class="shrink-0">
                             <span class="sr-only">Status:</span> <x-monitor-status-badge :status="$monitor->status" />
                         </div>
 
-                        <div class="text-xs leading-4 text-[var(--sp-text-secondary)] min-[360px]:col-span-2 md:col-span-1 md:text-sm md:leading-5">
+                        <div class="w-full text-xs leading-4 text-[var(--sp-text-secondary)] md:w-auto md:text-sm md:leading-5">
                             <span class="font-medium md:sr-only">Last check (UTC):</span>
                             @if ($monitor->last_checked_at)
                                 <time class="font-mono" datetime="{{ $monitor->last_checked_at->utc()->toIso8601String() }}">{{ $monitor->last_checked_at->utc()->format('Y-m-d H:i:s') }}</time>
@@ -298,7 +300,7 @@
                             @endif
                         </div>
 
-                        <div class="text-xs leading-4 text-[var(--sp-text-secondary)] min-[360px]:col-span-2 md:col-span-1 md:text-sm md:leading-5">
+                        <div class="w-full text-xs leading-4 text-[var(--sp-text-secondary)] md:w-auto md:text-sm md:leading-5">
                             <span class="font-medium md:sr-only">Latency:</span>
                             @if ($monitor->last_checked_at && $monitor->last_latency_ms !== null)
                                 <span class="font-mono">{{ $monitor->last_latency_ms }} ms</span>

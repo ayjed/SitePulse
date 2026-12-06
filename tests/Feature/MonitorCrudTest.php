@@ -723,3 +723,59 @@ test('validation failure retains safe user inputs and associates inline error de
 
     expect($monitor->fresh()->name)->toBe('Edit Baseline');
 });
+
+test('monitors index renders mobile cards and desktop table with unique dom ids and deterministic duplicate-name pagination', function () {
+    $owner = User::factory()->owner()->create();
+    $outsider = User::factory()->create();
+
+    foreach (range(1, 22) as $index) {
+        Monitor::factory()->for($owner)->create([
+            'name' => 'Duplicate Service',
+            'url' => sprintf('https://dup-%02d.example.test/health', $index),
+            'check_interval_minutes' => 10,
+            'timeout_seconds' => 8,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 204,
+        ]);
+    }
+    Monitor::factory()->for($outsider)->create([
+        'name' => 'Duplicate Service',
+        'url' => 'https://foreign-dup.example.test/health',
+    ]);
+
+    $pageOne = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('https://dup-01.example.test/health')
+        ->assertSee('https://dup-20.example.test/health')
+        ->assertDontSee('https://dup-21.example.test/health')
+        ->assertDontSee('https://foreign-dup.example.test/health')
+        ->assertSee('10m / 8s · Codes 200–204');
+
+    $html = $pageOne->getContent();
+    $document = new DOMDocument;
+    $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+    $xpath = new DOMXPath($document);
+    $ids = [];
+    foreach ($xpath->query('//*[@id]') as $node) {
+        $ids[] = $node->getAttribute('id');
+    }
+    expect(count($ids))->toBe(count(array_unique($ids)));
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $html, $nextMatch))->toBe(1);
+    $nextUrl = html_entity_decode($nextMatch[1], ENT_QUOTES, 'UTF-8');
+
+    $pageTwo = $this->actingAs($owner)->get($nextUrl)
+        ->assertOk()
+        ->assertSee('https://dup-21.example.test/health')
+        ->assertSee('https://dup-22.example.test/health')
+        ->assertDontSee('https://dup-20.example.test/health');
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $pageTwo->getContent(), $prevMatch))->toBe(1);
+    $prevUrl = html_entity_decode($prevMatch[1], ENT_QUOTES, 'UTF-8');
+
+    $this->actingAs($owner)->get($prevUrl)
+        ->assertOk()
+        ->assertSee('https://dup-01.example.test/health')
+        ->assertSee('https://dup-20.example.test/health')
+        ->assertDontSee('https://dup-21.example.test/health');
+});

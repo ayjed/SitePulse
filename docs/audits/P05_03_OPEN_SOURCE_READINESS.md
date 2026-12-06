@@ -23,8 +23,9 @@ P05-02 workflow isolation audit notes:
 - **Locked PHP dependencies (`composer.lock`, `127` total packages):**
   - Production (`79` packages): `71` `MIT`, `5` `BSD-3-Clause`, `1` `Apache-2.0`, and `2` dual/multi-licensed packages (`nette/schema`, `nette/utils` under `['BSD-3-Clause', 'GPL-2.0-only', 'GPL-3.0-only']`, providing a permissive `BSD-3-Clause` election). Zero GPL-only runtime dependencies.
   - Development (`48` packages): `24` `MIT`, `24` `BSD-3-Clause`.
-- **Locked Node dev/build dependencies (`package-lock.json`, `169` entries, none shipped as runtime PHP code):**
-  - `141` `MIT`, `14` `MPL-2.0` (`axe-core`, `@axe-core/playwright`, `lightningcss` & platform packages), `5` `Apache-2.0`, `5` `ISC`, `2` `0BSD`, `1` `BlueOak-1.0.0`, `1` `BSD-3-Clause`. Zero `GPL`/`AGPL` JavaScript packages.
+- **Locked Node dev/build dependencies (`package-lock.json`, `171` entries after Batch 1 additions; `169` in initial P05-03 audit, none shipped as runtime PHP code):**
+  - `141` `MIT`, `14` `MPL-2.0` (`axe-core`, `@axe-core/playwright`, `lightningcss` & platform packages), `5` `Apache-2.0`, `5` `ISC`, `2` `0BSD`, `2` `OFL-1.1` (`@fontsource/inter@5.3.0`, Copyright 2016 The Inter Project Authors; `@fontsource/roboto-mono@5.3.0`, Copyright 2015 The Roboto Mono Project Authors), `1` `BlueOak-1.0.0`, `1` `BSD-3-Clause`. Zero `GPL`/`AGPL` JavaScript packages.
+  - Full SIL OFL-1.1 copyright and license notices for bundled fonts are preserved in [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md).
 
 ---
 

@@ -3,19 +3,44 @@
 @section('title', $monitor->name.' | Monitors | '.config('app.name', 'SitePulse'))
 
 @section('body')
-    @include('partials.owner-header', ['owner' => $owner])
+    <div class="min-h-screen">
+        @include('partials.owner-header', ['owner' => $owner])
 
-    <main class="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-        <a href="{{ route('monitors.index') }}" class="inline-flex min-h-[44px] items-center gap-2 rounded-sm text-sm font-medium text-stone-700 hover:underline dark:text-stone-300">
-            <span aria-hidden="true">←</span> All monitors
-        </a>
+        <main class="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+            <a
+                href="{{ route('monitors.index') }}"
+                class="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--sp-radius-xs)] text-sm font-medium text-[var(--sp-text-link)] hover:underline md:hidden"
+            >
+                <span aria-hidden="true">←</span> All monitors
+            </a>
 
-        @if (session('status'))
-            <div role="status" class="mb-4 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                {{ session('status') }}
-            </div>
-        @endif
+            <nav aria-label="Breadcrumb" class="mb-4 hidden flex-wrap items-center gap-1.5 text-sm leading-5 md:flex">
+                <a
+                    href="{{ route('dashboard') }}"
+                    class="inline-flex min-h-[44px] items-center rounded-[var(--sp-radius-control)] px-2 text-[var(--sp-text-link)] transition-colors hover:bg-[var(--sp-bg-hover)] hover:underline"
+                >
+                    Dashboard
+                </a>
+                <span aria-hidden="true" class="text-[var(--sp-text-secondary)]">/</span>
+                <a
+                    href="{{ route('monitors.index') }}"
+                    class="inline-flex min-h-[44px] items-center rounded-[var(--sp-radius-control)] px-2 text-[var(--sp-text-link)] transition-colors hover:bg-[var(--sp-bg-hover)] hover:underline"
+                >
+                    Monitors
+                </a>
+                <span aria-hidden="true" class="text-[var(--sp-text-secondary)]">/</span>
+                <span aria-current="page" class="min-w-0 wrap-anywhere px-2 font-medium text-[var(--sp-text-primary)]">
+                    {{ $monitor->name }}
+                </span>
+            </nav>
 
-        <livewire:monitor-detail :monitor="$monitor" />
-    </main>
+            @if (session('status'))
+                <x-feedback-banner variant="success" role="status" aria-live="polite" class="mb-5 font-medium">
+                    {{ session('status') }}
+                </x-feedback-banner>
+            @endif
+
+            <livewire:monitor-detail :monitor="$monitor" />
+        </main>
+    </div>
 @endsection

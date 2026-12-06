@@ -145,9 +145,15 @@ for (const colorScheme of ['light', 'dark']) {
             await reflows(page, 'Dashboard and status badges');
 
             await page.goto(site.url + '/monitors');
-            await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
-            await scan(page, 'Monitor management table');
-            await reflows(page, 'Monitor management table');
+            if (width >= 768) {
+                await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+                await expect(page.getByRole('list', { name: /configured monitors/i })).toHaveCount(0);
+            } else {
+                await expect(page.getByRole('list', { name: /configured monitors/i })).toBeVisible();
+                await expect(page.getByRole('table', { name: /configured/i })).toHaveCount(0);
+            }
+            await scan(page, 'Monitor management list');
+            await reflows(page, 'Monitor management list');
 
             await page.goto(site.url + '/monitors/create');
             await scan(page, 'Create form');
@@ -281,7 +287,7 @@ test('batch 1 brand logo, self-hosted fonts, favicons and neutral status badges 
             expect(logoBox?.width ?? 0).toBeGreaterThan(15);
             expect(logoBox?.height ?? 0).toBeGreaterThan(15);
 
-            const badgeAudit = await page.locator('[data-status-badge]').evaluateAll(badges => {
+            const badgeAudit = await page.locator('[data-status-badge]:visible').evaluateAll(badges => {
                 const canvas = document.createElement('canvas');
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 const luminance = color => {
@@ -337,7 +343,7 @@ test('batch 1 brand logo, self-hosted fonts, favicons and neutral status badges 
     await page.setViewportSize({ width: 320, height: 640 });
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
     await page.goto(site.url + '/monitors');
-    const forcedBadges = await page.locator('[data-status-badge]').count();
+    const forcedBadges = await page.locator('[data-status-badge]:visible').count();
     expect(forcedBadges).toBeGreaterThanOrEqual(6);
     await reflows(page, 'Batch 1 /monitors forced-colors 320px');
 
@@ -518,7 +524,19 @@ test('batch 4 sign-in, monitor management, inline deletion, validation errors, a
         for (const colorScheme of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
             await page.goto(site.url + '/monitors');
-            await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+            if (width >= 768) {
+                await expect(page.getByRole('table', { name: /configured/i })).toBeVisible();
+            } else {
+                const mobileList = page.getByRole('list', { name: /configured monitors/i });
+                await expect(mobileList).toBeVisible();
+                await expect(mobileList.locator('li')).toHaveCount(18);
+                await expect(mobileList.getByRole('link', { name: /^Payments/ })).toBeVisible();
+            }
+            const duplicateIds = await page.evaluate(() => {
+                const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+                return ids.length - new Set(ids).size;
+            });
+            expect(duplicateIds).toBe(0);
             await scan(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
             await reflows(page, `Batch 4 /monitors ${width}px (${colorScheme})`);
 
@@ -529,19 +547,17 @@ test('batch 4 sign-in, monitor management, inline deletion, validation errors, a
         }
     }
 
-    // Keyboard horizontal scroll & inline deletion disclosure on /monitors at 320px
+    // Mobile card inline deletion disclosure on /monitors at 320px without horizontal scrolling
     await page.setViewportSize({ width: 320, height: 844 });
     await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce', forcedColors: 'none' });
     await page.goto(site.url + '/monitors');
-    const scrollRegion = page.getByRole('region', { name: 'Configured monitors' });
-    await scrollRegion.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(() => scrollRegion.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
-
-    const row12 = page.getByRole('row', { name: /Additional monitor 12/ });
-    await row12.locator('summary[aria-label="Delete Additional monitor 12"]').press('Enter');
-    await expect(row12.getByText('Delete this monitor?')).toBeVisible();
-    await row12.getByRole('button', { name: 'Confirm delete' }).click();
+    const card12 = page.getByRole('list', { name: /configured monitors/i }).getByRole('listitem').filter({ hasText: 'Additional monitor 12' });
+    await expect(card12.getByRole('link', { name: 'View Additional monitor 12' })).toBeVisible();
+    await expect(card12.getByRole('link', { name: 'Edit Additional monitor 12' })).toBeVisible();
+    await expect(card12.getByRole('button', { name: 'Pause Additional monitor 12' })).toBeVisible();
+    await card12.locator('summary[aria-label="Delete Additional monitor 12"]').press('Enter');
+    await expect(card12.getByText('Delete this monitor?')).toBeVisible();
+    await card12.getByRole('button', { name: 'Confirm delete' }).click();
     await expect(page).toHaveURL(/\/monitors$/);
     await expect(page.getByRole('status').filter({ hasText: 'Monitor deleted.' })).toBeVisible();
     await expect(page.locator('summary[aria-label="Delete Additional monitor 12"]')).toHaveCount(0);
@@ -554,6 +570,64 @@ test('batch 4 sign-in, monitor management, inline deletion, validation errors, a
     await expect(page.getByRole('alert')).toBeFocused();
     await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
     await reflows(page, 'Batch 4 validation edit 320px forced-colors + text spacing');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 5 monitor detail, named tables, latency plot/table switching, and mobile monitors cards pass layout and accessibility checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    await login(page, site);
+
+    for (const width of [1440, 1024, 768, 390, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors/1');
+
+            if (width >= 768) {
+                await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+            } else {
+                await expect(page.getByRole('link', { name: 'All monitors' })).toBeVisible();
+            }
+
+            await expect(page.getByRole('heading', { name: 'Observed-check uptime' })).toBeVisible();
+            await expect(page.locator('[data-latency-plot]')).toBeVisible();
+            await expect(page.getByRole('table', { name: 'Check history' })).toBeVisible();
+            await expect(page.getByRole('table', { name: 'Incident history' })).toBeVisible();
+
+            const summary = page.locator('summary').filter({ hasText: 'Latency data table' });
+            await summary.press('Enter');
+            await expect(summary).toBeFocused();
+            await expect(page.getByRole('table', { name: 'Latency samples in chronological order' })).toBeVisible();
+
+            const duplicateIds = await page.evaluate(() => {
+                const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+                return ids.length - new Set(ids).size;
+            });
+            expect(duplicateIds).toBe(0);
+
+            await scan(page, `Batch 5 /monitors/1 ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 5 /monitors/1 ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Empty / missing history & telemetry state at 320px
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce', forcedColors: 'none' });
+    await page.goto(site.url + '/monitors/2');
+    await expect(page.getByText('No check samples yet.')).toBeVisible();
+    await expect(page.getByText('No recorded checks yet.')).toBeVisible();
+    await expect(page.getByText('No incidents match this filter.')).toBeVisible();
+    await expect(page.getByText('Not verified yet')).toBeVisible();
+    await scan(page, 'Batch 5 empty history 320px dark');
+    await reflows(page, 'Batch 5 empty history 320px dark');
 
     expect(externalRequests).toEqual([]);
 });

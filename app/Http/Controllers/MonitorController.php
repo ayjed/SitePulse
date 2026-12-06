@@ -7,32 +7,42 @@ use App\Http\Requests\MonitorConfigurationRequest;
 use App\Models\Monitor;
 use App\Support\SafeHttp\SafeHttpClient;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Manages single-owner HTTP/HTTPS monitor configuration and pause/resume transitions without live network probes.
  */
 class MonitorController extends Controller
 {
+    private const INDEX_PAGE_SIZE = 20;
+
     public function __construct(
         private readonly SafeHttpClient $safeHttpClient,
     ) {}
 
     /**
-     * List all monitors owned by the authenticated site owner.
+     * List monitors owned by the authenticated site owner using bounded keyset cursor pagination.
      */
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Monitor::class);
 
-        $monitors = Monitor::query()
-            ->forOwner($request->user())
-            ->orderBy('name')
-            ->orderBy('id')
-            ->get();
+        try {
+            $monitors = Monitor::query()
+                ->forOwner($request->user())
+                ->orderBy('name')
+                ->orderBy('id')
+                ->cursorPaginate(self::INDEX_PAGE_SIZE)
+                ->withQueryString();
+        } catch (QueryException) {
+            Log::warning('Unable to load the monitors list.');
+            $monitors = null;
+        }
 
         return view('monitors.index', [
             'owner' => $request->user(),

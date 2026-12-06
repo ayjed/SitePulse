@@ -631,3 +631,128 @@ test('batch 5 monitor detail, named tables, latency plot/table switching, and mo
 
     expect(externalRequests).toEqual([]);
 });
+
+test('monitor action states preserve >=4.5:1 opaque contrast across themes and forced-colors delete borders', async ({ page, site }) => {
+    await login(page, site);
+
+    const measureContrast = async (locator) => locator.evaluate(button => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const luminance = color => {
+            ctx.fillStyle = color;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).map(v => {
+                const c = v / 255;
+                return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(button);
+        const l1 = luminance(style.color);
+        const l2 = luminance(style.backgroundColor);
+        return {
+            ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05),
+            opacity: style.opacity,
+            color: style.color,
+            backgroundColor: style.backgroundColor,
+            outlineStyle: style.outlineStyle,
+            outlineWidth: parseFloat(style.outlineWidth),
+            borderTopWidth: parseFloat(style.borderTopWidth),
+            borderTopStyle: style.borderTopStyle,
+        };
+    });
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ colorScheme, forcedColors: 'none', reducedMotion: 'reduce' });
+        await page.goto(site.url + '/monitors');
+
+        const resumeButton = page.getByRole('button', { name: 'Resume paused' });
+        await expect(resumeButton).toBeVisible();
+
+        // Normal state
+        const normal = await measureContrast(resumeButton);
+        expect(normal.opacity).toBe('1');
+        expect(normal.ratio, `Resume normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Hover state
+        await resumeButton.hover();
+        await expect.poll(async () => (await measureContrast(resumeButton)).backgroundColor).not.toBe(normal.backgroundColor);
+        const hovered = await measureContrast(resumeButton);
+        expect(hovered.opacity).toBe('1');
+        expect(hovered.ratio, `Resume hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Active state (press on button, drag away before releasing so form does not submit)
+        const box = await resumeButton.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        try {
+            await expect.poll(async () => (await measureContrast(resumeButton)).backgroundColor).not.toBe(hovered.backgroundColor);
+            const active = await measureContrast(resumeButton);
+            expect(active.opacity).toBe('1');
+            expect(active.ratio, `Resume active ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        } finally {
+            await page.mouse.move(1, 1);
+            await page.mouse.up();
+        }
+
+        // Keyboard focus-visible state (focus preceding Edit link, then Tab to Resume)
+        await page.getByRole('link', { name: 'Edit paused' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(resumeButton).toBeFocused();
+        const focused = await measureContrast(resumeButton);
+        expect(focused.opacity).toBe('1');
+        expect(focused.outlineStyle).toBe('solid');
+        expect(focused.outlineWidth).toBeGreaterThanOrEqual(3);
+        expect(focused.ratio, `Resume focus ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Pause normal + hover state
+        const pauseButton = page.getByRole('button', { name: /^Pause Payments/ });
+        const pauseNormal = await measureContrast(pauseButton);
+        expect(pauseNormal.ratio, `Pause normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        await pauseButton.hover();
+        const pauseHover = await measureContrast(pauseButton);
+        expect(pauseHover.opacity).toBe('1');
+        expect(pauseHover.ratio, `Pause hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+
+        // Index inline delete confirmation normal + hover contrast
+        const desktopRow = page.getByRole('row', { name: /paused/i });
+        await desktopRow.locator('summary[aria-label="Delete paused"]').press('Enter');
+        const confirmDelete = desktopRow.getByRole('button', { name: 'Confirm delete' });
+        await expect(confirmDelete).toBeVisible();
+        const dangerNormal = await measureContrast(confirmDelete);
+        expect(dangerNormal.ratio, `Confirm delete normal ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+        expect(dangerNormal.borderTopWidth).toBeGreaterThanOrEqual(1);
+        await confirmDelete.hover();
+        const dangerHover = await measureContrast(confirmDelete);
+        expect(dangerHover.ratio, `Confirm delete hover ${colorScheme}`).toBeGreaterThanOrEqual(4.5);
+    }
+
+    // Forced-colors confirmation button border + cancel preservation on index and detail
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url + '/monitors');
+    const mobileCard = page.getByRole('list', { name: /configured monitors/i }).getByRole('listitem').filter({ hasText: 'paused' });
+    const mobileDeleteSummary = mobileCard.locator('summary[aria-label="Delete paused"]');
+    await mobileDeleteSummary.press('Enter');
+    const mobileConfirm = mobileCard.getByRole('button', { name: 'Confirm delete' });
+    await expect(mobileConfirm).toBeVisible();
+    const forcedIndex = await measureContrast(mobileConfirm);
+    expect(forcedIndex.borderTopWidth).toBeGreaterThanOrEqual(1);
+    expect(forcedIndex.borderTopStyle).toBe('solid');
+    await mobileDeleteSummary.press('Space');
+    await expect(mobileConfirm).toBeHidden();
+    expect(site.state().some(item => item.name === 'paused')).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(site.url + '/monitors/1');
+    await page.locator('summary').filter({ hasText: 'Delete Monitor' }).press('Enter');
+    const detailConfirm = page.getByRole('button', { name: 'Permanently delete monitor' });
+    await expect(detailConfirm).toBeVisible();
+    const forcedDetail = await measureContrast(detailConfirm);
+    expect(forcedDetail.borderTopWidth).toBeGreaterThanOrEqual(1);
+    expect(forcedDetail.borderTopStyle).toBe('solid');
+    await page.locator('summary').filter({ hasText: 'Cancel deletion' }).press('Space');
+    await expect(detailConfirm).toBeHidden();
+    expect(site.state().some(item => item.id === 1)).toBe(true);
+});

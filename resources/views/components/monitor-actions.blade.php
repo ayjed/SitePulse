@@ -44,7 +44,7 @@
             <button
                 type="submit"
                 @unless ($isDetail) aria-label="Resume {{ $monitor->name }}" @endunless
-                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border {{ $isDetail ? 'border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm text-[var(--sp-action-secondary-text)] hover:bg-[var(--sp-action-secondary-hover)]' : 'border-[var(--sp-status-success-border)] bg-[var(--sp-status-success-bg)] px-3 text-xs text-[var(--sp-status-success-fg)] hover:opacity-90' }} font-medium transition-colors"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border {{ $isDetail ? 'border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm text-[var(--sp-action-secondary-text)] hover:bg-[var(--sp-action-secondary-hover)] active:bg-[var(--sp-action-secondary-active)]' : 'border-[var(--sp-status-success-border)] bg-[var(--sp-status-success-bg)] px-3 text-xs text-[var(--sp-status-success-fg)] hover:bg-[var(--sp-status-success-hover)] active:bg-[var(--sp-status-success-active)]' }} font-medium transition-colors"
             >
                 {{ $resumeLabel }}
             </button>
@@ -55,7 +55,7 @@
             <button
                 type="submit"
                 @unless ($isDetail) aria-label="Pause {{ $monitor->name }}" @endunless
-                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border {{ $isDetail ? 'border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm text-[var(--sp-action-secondary-text)] hover:bg-[var(--sp-action-secondary-hover)]' : 'border-[var(--sp-status-warning-border)] bg-[var(--sp-status-warning-bg)] px-3 text-xs text-[var(--sp-status-warning-fg)] hover:opacity-90' }} font-medium transition-colors"
+                class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border {{ $isDetail ? 'border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-4 text-sm text-[var(--sp-action-secondary-text)] hover:bg-[var(--sp-action-secondary-hover)] active:bg-[var(--sp-action-secondary-active)]' : 'border-[var(--sp-status-warning-border)] bg-[var(--sp-status-warning-bg)] px-3 text-xs text-[var(--sp-status-warning-fg)] hover:bg-[var(--sp-status-warning-hover)] active:bg-[var(--sp-status-warning-active)]' }} font-medium transition-colors"
             >
                 {{ $pauseLabel }}
             </button>
@@ -93,7 +93,7 @@
                     type="submit"
                     aria-describedby="{{ $warningId }}"
                     x-bind:disabled="deletionPending"
-                    class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] bg-[#B91C1C] px-3 {{ $isDetail ? 'text-sm' : 'text-xs' }} font-semibold text-white transition-colors hover:bg-[#991B1B] disabled:opacity-60"
+                    class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-action-danger-border)] bg-[var(--sp-action-danger-bg)] px-3 {{ $isDetail ? 'text-sm' : 'text-xs' }} font-semibold text-[var(--sp-action-danger-text)] transition-colors hover:bg-[var(--sp-action-danger-hover)] active:bg-[var(--sp-action-danger-active)] disabled:opacity-60 forced-colors:border-[ButtonText]"
                 >
                     {{ $confirmDeleteLabel }}
                 </button>

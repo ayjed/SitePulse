@@ -86,7 +86,7 @@ test('owner can complete monitor creation, editing and sign-out using only the k
     await tabTo(page, page.getByRole('button', { name: /save|update/i }));
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Keyboard edit' })).toBeVisible();
-    await tabTo(page, page.getByRole('button', { name: 'Sign Out' }));
+    await tabTo(page, page.getByRole('button', { name: 'Sign out' }));
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/login$/);
 });
@@ -199,8 +199,7 @@ test('keyboard tab order reaches detail actions and the first table can scroll l
     const controls = [
         page.getByRole('link', { name: /skip to/i }),
         page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'SitePulse' }),
-        page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Monitors' }),
-        page.getByRole('button', { name: 'Sign Out' }),
+        page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Menu' }),
         page.getByRole('link', { name: 'All monitors' }),
         page.getByRole('link', { name: 'Edit', exact: true }),
         page.getByRole('button', { name: 'Pause Monitor' }),
@@ -341,6 +340,109 @@ test('batch 1 brand logo, self-hosted fonts, favicons and neutral status badges 
     const forcedBadges = await page.locator('[data-status-badge]').count();
     expect(forcedBadges).toBeGreaterThanOrEqual(6);
     await reflows(page, 'Batch 1 /monitors forced-colors 320px');
+
+    expect(externalRequests).toEqual([]);
+});
+
+test('batch 2 public landing and responsive owner shell meet layout, keyboard, escape, and theme checks', async ({ page, site }) => {
+    const externalRequests = [];
+    page.on('request', req => {
+        const url = req.url();
+        if (!url.startsWith(site.url) && !url.startsWith('data:') && !url.startsWith('blob:')) {
+            externalRequests.push(url);
+        }
+    });
+
+    // Public landing page across breakpoints and themes
+    for (const width of [1440, 768, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url);
+            await expect(page.getByRole('heading', { level: 1, name: /know when your/i })).toBeVisible();
+            await expect(page.getByRole('link', { name: 'View on GitHub' })).toBeVisible();
+            if (width >= 768) {
+                await expect(page.getByText('Owner (owner@example.test)')).toBeVisible();
+            } else {
+                await expect(page.getByText('Owner (owner@example.test)')).toBeHidden();
+            }
+
+            // Showcase cards stay strictly non-focusable and ornamental
+            const fakeFocusables = await page.locator('[aria-hidden="true"] a, [aria-hidden="true"] button, [aria-hidden="true"] [tabindex]').count();
+            expect(fakeFocusables).toBe(0);
+
+            await scan(page, `Batch 2 landing ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 2 landing ${width}px (${colorScheme})`);
+        }
+    }
+
+    // Public mobile drawer open, Escape dismissal & focus restoration
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.goto(site.url);
+    const publicToggle = page.locator('[data-mobile-nav-toggle]');
+    await expect(publicToggle).toHaveAccessibleName('Open menu');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'false');
+    await publicToggle.press('Enter');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(publicToggle).toHaveAccessibleName('Close menu');
+    await expect(publicToggle).toBeFocused();
+    await expect(page.locator('#public-mobile-nav').getByRole('link', { name: 'Features' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(publicToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(publicToggle).toHaveAccessibleName('Open menu');
+    await expect(publicToggle).toBeFocused();
+
+    // Authenticated owner shell responsive navigation across breakpoints & forced colors
+    await login(page, site);
+
+    for (const width of [1440, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(site.url + '/dashboard');
+        const primaryNav = page.getByRole('navigation', { name: 'Primary' });
+        await expect(primaryNav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+        await expect(primaryNav.getByRole('link', { name: 'Monitors' })).not.toHaveAttribute('aria-current', 'page');
+        await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+        await scan(page, `Batch 2 owner shell ${width}px /dashboard`);
+        await reflows(page, `Batch 2 owner shell ${width}px /dashboard`);
+    }
+
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 760 });
+        for (const colorScheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+            await page.goto(site.url + '/monitors');
+            const toggle = page.locator('[data-mobile-nav-toggle]');
+            await expect(toggle).toHaveAccessibleName('Menu');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            await expect(page.getByRole('button', { name: 'Sign out' })).toBeHidden();
+            await toggle.press('Space');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+            await expect(toggle).toHaveAccessibleName('Close menu');
+            await expect(toggle).toBeFocused();
+            await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Monitors' })).toHaveAttribute('aria-current', 'page');
+            await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+            await scan(page, `Batch 2 owner shell expanded ${width}px (${colorScheme})`);
+            await reflows(page, `Batch 2 owner shell expanded ${width}px (${colorScheme})`);
+            await page.keyboard.press('Escape');
+            await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+            await expect(toggle).toHaveAccessibleName('Menu');
+            await expect(toggle).toBeFocused();
+        }
+    }
+
+    // Forced colors + WCAG text spacing verification on mobile owner shell & public landing
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await page.goto(site.url);
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await reflows(page, 'Batch 2 landing forced-colors + text spacing');
+
+    await page.goto(site.url + '/dashboard');
+    await page.getByRole('button', { name: 'Menu' }).press('Enter');
+    await page.addStyleTag({ content: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' });
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await reflows(page, 'Batch 2 owner shell expanded forced-colors + text spacing');
 
     expect(externalRequests).toEqual([]);
 });

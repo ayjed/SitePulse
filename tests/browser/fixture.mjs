@@ -79,6 +79,12 @@ export async function startSite(empty, { sessionLifetime = 120, cacheConfig = fa
             password,
             state: () => JSON.parse(invoke('state')),
             resolve: () => invoke('resolve'),
+            seedSample: (monitorId, latencyMs, checkedAtIso = '') => invoke(
+                'seed-sample',
+                String(monitorId),
+                latencyMs === null ? 'null' : String(latencyMs),
+                checkedAtIso,
+            ),
             ageOwnerSession: seconds => Number(invoke('age-owner-session', String(seconds))),
             stop: async () => {
                 if (server.exitCode === null && server.signalCode === null) {

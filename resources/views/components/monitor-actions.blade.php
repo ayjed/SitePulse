@@ -19,7 +19,7 @@
         : "Permanently delete {$monitor->name} ({$monitor->url}). This action cannot be undone.";
 @endphp
 
-<div {{ $attributes->merge(['class' => 'flex flex-wrap items-center gap-2']) }}>
+<div {{ $attributes->merge(['class' => 'flex min-w-0 max-w-full flex-wrap items-center gap-2']) }}>
     @unless ($isDetail)
         <a
             href="{{ route('monitors.show', $monitor) }}"
@@ -62,16 +62,16 @@
         </form>
     @endif
 
-    <details class="group max-w-full">
+    <details class="group min-w-0 max-w-full open:basis-full sm:open:basis-auto">
         <summary
             @unless ($isDetail) aria-label="Delete {{ $monitor->name }}" @endunless
-            class="inline-flex min-h-[44px] cursor-pointer list-none items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-action-secondary-bg)] {{ $isDetail ? 'px-4 text-sm' : 'px-3 text-xs' }} font-medium text-[var(--sp-status-error-fg)] transition-colors hover:bg-[var(--sp-status-error-bg)]"
+            class="inline-flex min-h-[44px] max-w-full cursor-pointer list-none items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-action-secondary-bg)] px-3 text-center {{ $isDetail ? 'px-4 text-sm' : 'text-xs' }} font-medium text-[var(--sp-status-error-fg)] transition-colors hover:bg-[var(--sp-status-error-bg)]"
         >
             <span class="group-open:hidden">{{ $deleteLabel }}</span>
             <span class="hidden group-open:inline">{{ $cancelDeleteLabel }}</span>
         </summary>
 
-        <div class="mt-2 w-full max-w-xs rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-status-error-bg)] p-3 text-left sm:min-w-[14rem]">
+        <div class="sp-delete-popover mt-2 w-full rounded-[var(--sp-radius-control)] border border-[var(--sp-status-error-border)] bg-[var(--sp-status-error-bg)] p-3 text-left">
             @unless ($isDetail)
                 <p class="text-xs font-semibold text-[var(--sp-status-error-fg)]">
                     Delete this monitor?
@@ -83,7 +83,7 @@
             <form
                 method="POST"
                 action="{{ route('monitors.destroy', $monitor) }}"
-                class="mt-2.5"
+                class="mt-2.5 max-w-full"
                 x-data="{ deletionPending: false }"
                 x-on:submit="if (deletionPending) { $event.preventDefault() } else { deletionPending = true }"
             >
@@ -93,7 +93,7 @@
                     type="submit"
                     aria-describedby="{{ $warningId }}"
                     x-bind:disabled="deletionPending"
-                    class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-action-danger-border)] bg-[var(--sp-action-danger-bg)] px-3 {{ $isDetail ? 'text-sm' : 'text-xs' }} font-semibold text-[var(--sp-action-danger-text)] transition-colors hover:bg-[var(--sp-action-danger-hover)] active:bg-[var(--sp-action-danger-active)] disabled:opacity-60 forced-colors:border-[ButtonText]"
+                    class="inline-flex min-h-[44px] max-w-full wrap-anywhere items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-action-danger-border)] bg-[var(--sp-action-danger-bg)] px-3 py-1.5 text-center {{ $isDetail ? 'text-sm' : 'text-xs' }} font-semibold text-[var(--sp-action-danger-text)] transition-colors hover:bg-[var(--sp-action-danger-hover)] active:bg-[var(--sp-action-danger-active)] disabled:opacity-60 forced-colors:border-[ButtonText]"
                 >
                     {{ $confirmDeleteLabel }}
                 </button>

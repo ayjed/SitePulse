@@ -1,6 +1,6 @@
 <header class="border-b border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)]">
     <div
-        class="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-4"
+        class="mx-auto flex max-w-[1280px] flex-col gap-2 px-4 py-3 sm:px-6 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4"
         data-mobile-nav-root
     >
         <nav
@@ -50,9 +50,9 @@
 
         <div
             id="owner-nav-account"
-            class="hidden flex-col items-start gap-2 pt-1 md:flex md:w-auto md:flex-row md:items-center md:gap-4 md:pt-0"
+            class="hidden min-w-0 max-w-full flex-col items-start gap-2 pt-1 md:flex md:w-auto md:flex-row md:flex-wrap md:items-center md:gap-4 md:pt-0"
         >
-            <span class="wrap-anywhere px-3 py-1 text-sm text-[var(--sp-text-secondary)] md:px-0 md:py-0">
+            <span class="min-w-0 max-w-full wrap-anywhere px-3 py-1 text-sm text-[var(--sp-text-secondary)] md:px-0 md:py-0">
                 {{ $owner->name }} ({{ $owner->email }})
             </span>
 

@@ -34,9 +34,9 @@
     @endphp
 
     <section aria-labelledby="main-content" class="rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] shadow-[var(--sp-shadow-1)]">
-        <div class="flex flex-col gap-4 p-4 sm:px-6 sm:py-5 md:flex-row md:items-start md:justify-between">
-            <div class="min-w-0 flex-1 space-y-2.5">
-                <h1 id="main-content" tabindex="-1" class="wrap-anywhere text-2xl font-semibold leading-8 tracking-tight text-[var(--sp-text-primary)] md:text-[32px] md:font-bold md:leading-10">
+        <div class="flex flex-wrap items-start justify-between gap-4 p-4 sm:px-6 sm:py-5">
+            <div class="sp-detail-title flex-1 space-y-2.5">
+                <h1 id="main-content" tabindex="-1" class="wrap-anywhere text-2xl font-semibold leading-8 tracking-tight text-[var(--sp-text-primary)] md:text-[2rem] md:font-bold md:leading-10">
                     {{ $monitor->name }}
                 </h1>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -58,7 +58,7 @@
                 </div>
             </div>
 
-            <x-monitor-actions :monitor="$monitor" context="detail" class="shrink-0" />
+            <x-monitor-actions :monitor="$monitor" context="detail" class="min-w-0 max-w-full" />
         </div>
 
         <dl aria-label="Monitor configuration" class="grid grid-cols-1 gap-x-6 gap-y-4 rounded-b-[var(--sp-radius-md)] border-t border-[var(--sp-border-subtle)] bg-[var(--sp-bg-subtle)] p-4 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-4 dark:bg-[var(--sp-bg-canvas)]/50">

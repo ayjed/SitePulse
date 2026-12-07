@@ -1,6 +1,6 @@
 # P05-05 manual accessibility walkthrough
 
-**Status** Reconciled 2026-12-06/2026-12-07 evidence on integrated candidate `4a37c5afde39fe135ee4e06f950481de3be3c722` (PR #25 merged into Draft PR #24; CI `47641053399` 4/4 PASS) records: **M1** (`67/67` human passes), **M2** (`60/60` human passes), **M3** (`71/71` human passes; **198 combined human functional passes, 0 failures**; `F03` closed functionally; `F05a` kept **OPEN** pending visual-alignment reconciliation), and an **M4** automated Light/Dark/Forced-Colors contrast & focus baseline (`accessibility.spec.mjs` `22 passed`, `18/18` zero-violation `axe-core` scans), plus preserved historical 2026-12-04 evidence in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). Missing original M2 disposable monitor is recorded as an unexplained discrepancy alongside replacement `M3 Deletion Test` creation/deletion. Verbatim Narrator speech and manual scroll offsets were not captured, and human M4–M9 verification remains open. **Gate OPEN.** Record the exact candidate commit before any manual testing.
+**Status** Gate OPEN. Corrected application candidate `07a288010b78e8af9cf8ef843f18d0a84172419d` fixes `F05a` zero-time-span latency chart alignment (`478` PHP tests / `3,430` assertions and `35` Playwright tests passed, `0 px` timestamp displacement across `1365`/`390`/`320 px`). Earlier reconciled M1 (`67/67`), M2 (`60/60`), M3 (`71/71`; **198 combined human passes, 0 failures**; `F03` closed functionally) and pre-fix M4 contrast automation belong to prior candidate `4a37c5afde39fe135ee4e06f950481de3be3c722` and are preserved distinctly in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). `F05a` remains **OPEN** pending brief visual confirmation in `M4-A`. Verbatim Narrator speech and manual scroll offsets remain uncaptured, and human M4–M9 verification remains due. Record the exact candidate commit before any manual testing.
 
 ## Start the isolated fixture
 
@@ -95,9 +95,14 @@ Automated M3 checks and maintainer Edge + Narrator testing on candidate `4a37c5a
 
 Inspect every route and the empty, error and disabled states in light and dark. Measure foreground against actual background, including overlays. Record color pairs and ratios. Use 4.5:1 for normal text, 3:1 for qualifying large text and 3:1 for required visual boundaries, focus and meaningful chart marks. Check focus by keyboard. In Windows **Settings → Accessibility → Contrast themes**, try one dark and one light palette and recheck links, states, outlines, controls and charts. Restore the original setting. Hover and focus each control type and record any extra content, how it persists and how to dismiss it. Observe any flash or motion during interactions.
 
-### M4 preparation note (2026-12-07, `4a37c5a`)
+### M4 preparation note (2026-12-07, `07a2880` / `4a37c5a`)
 
-Automated M4 Light, Dark and Forced-Colors verification has been completed on `4a37c5afde39fe135ee4e06f950481de3be3c722` ([accessibility.spec.mjs](../../tests/browser/accessibility.spec.mjs) `22 passed`, `18/18` zero-violation `axe-core` scans, button normal/hover/active/focus contrast `>= 4.62:1` Light / `>= 5.06:1` Dark, `3px` focus outlines, `24 px` badges, chart contrast `>= 5.48:1`, and `forcedColors: active` borders; see the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md#m4-automated-pre-walkthrough-baseline-on-integrated-candidate-2026-12-07-4a37c5a)). Compact human M4 groups focus strictly on visual theme/glare review (`M4-A`), Windows Dark and Light **Contrast Themes** (`M4-B`), and hover/focus tooltips (`1.4.13`) plus flash/motion (`2.3.1`) (`M4-C`) without repeating automated color-ratio measurements. Human M4 verification has **not** started yet and awaits maintainer authorization.
+Automated M4 Light, Dark and Forced-Colors verification ran on `4a37c5afde39fe135ee4e06f950481de3be3c722`, and post-fix automated regression suites passed on corrected candidate `07a288010b78e8af9cf8ef843f18d0a84172419d` (`478` PHP tests, `35` Playwright tests including `accessibility.spec.mjs` `23 passed` with `F05a` Light/Dark `0 px` displacement checks; see the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md#targeted-f05a-remediation-and-change-impact-assessment-2026-12-07-07a2880)). Compact human M4 groups focus strictly on:
+- **`M4-A`:** Light/dark visual clarity, focus visibility, status indicators, chart legibility, and a brief targeted visual confirmation of the `F05a` single-sample timestamp centering fix on `07a2880`.
+- **`M4-B`:** Windows Dark and Light **Contrast Themes** (`forced-colors`).
+- **`M4-C`:** Hover/focus extra content (`1.4.13`) and flashing/motion (`2.3.1`).
+
+Human M4 verification has **not** started yet and awaits maintainer authorization.
 
 ## M5 — Orientation
 

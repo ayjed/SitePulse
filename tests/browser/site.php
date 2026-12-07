@@ -1,10 +1,12 @@
 <?php
 
 use App\Enums\CheckResultStatus;
+use App\Enums\MonitorStatus;
 use App\Models\CheckResult;
 use App\Models\Incident;
 use App\Models\Monitor;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -75,6 +77,29 @@ if ($argv[1] === 'state') {
 if ($argv[1] === 'resolve') {
     $monitor = Monitor::findOrFail(1);
     $monitor->resolveOpenIncidentSilently(now()->addSeconds(2));
+
+    return;
+}
+
+if ($argv[1] === 'seed-sample' && ctype_digit($argv[2] ?? '')) {
+    $monitor = Monitor::findOrFail((int) $argv[2]);
+    $checkedAt = isset($argv[4]) && $argv[4] !== ''
+        ? CarbonImmutable::parse($argv[4], 'UTC')
+        : now('UTC');
+    $latencyMs = isset($argv[3]) && $argv[3] !== 'null' ? (int) $argv[3] : null;
+    CheckResult::create([
+        'monitor_id' => $monitor->id,
+        'status' => CheckResultStatus::SUCCESS,
+        'status_code' => 200,
+        'latency_ms' => $latencyMs,
+        'checked_at' => $checkedAt,
+    ]);
+    $monitor->forceFill([
+        'status' => MonitorStatus::OPERATIONAL,
+        'last_checked_at' => $checkedAt,
+        'last_status_code' => 200,
+        'last_latency_ms' => $latencyMs,
+    ])->save();
 
     return;
 }

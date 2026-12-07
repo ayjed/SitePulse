@@ -218,6 +218,45 @@ test('latency handles single, constant and missing-only measurements', function 
     'missing only' => [[null], 'No latency measurements in this range.', null],
 ]);
 
+test('latency x-axis centers complete UTC label on zero time span and keeps endpoints on multi-sample ranges', function () {
+    $owner = User::factory()->owner()->create();
+    $time = CarbonImmutable::parse('2026-12-07 12:00:00', 'UTC');
+    $this->actingAs($owner)->travelTo($time);
+
+    // 1. Single sample (zero temporal span): centered single timestamp including UTC
+    $single = Monitor::factory()->operational()->for($owner)->create();
+    $single->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 120]);
+    $singleHtml = $this->get(route('monitors.show', $single))->assertOk()->getContent();
+    expect($singleHtml)
+        ->toContain('1 of 1 recorded checks reported latency.')
+        ->toContain('justify-center')
+        ->toContain('<span>12:00:00 UTC</span>')
+        ->not->toContain('<span>UTC</span>');
+
+    // 2. Multiple samples sharing an identical timestamp + missing latency: centered single timestamp + missing message
+    $coincident = Monitor::factory()->operational()->for($owner)->create();
+    $coincident->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 120]);
+    $coincident->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => null]);
+    $coincidentHtml = $this->get(route('monitors.show', $coincident))->assertOk()->getContent();
+    expect($coincidentHtml)
+        ->toContain('1 of 2 recorded checks reported latency.')
+        ->toContain('1 check missing latency')
+        ->toContain('justify-center')
+        ->toContain('<span>12:00:00 UTC</span>')
+        ->not->toContain('<span>UTC</span>');
+
+    // 3. Multi-sample temporal span: preserve start/end justify-between labels
+    $ranged = Monitor::factory()->operational()->for($owner)->create();
+    $ranged->checkResults()->create(['checked_at' => $time->subMinutes(5), 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 95]);
+    $ranged->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 130]);
+    $rangedHtml = $this->get(route('monitors.show', $ranged))->assertOk()->getContent();
+    expect($rangedHtml)
+        ->toContain('2 of 2 recorded checks reported latency.')
+        ->toContain('justify-between')
+        ->toContain('<span>11:55:00</span>')
+        ->toContain('<span>12:00:00 UTC</span>');
+});
+
 test('detail escapes monitor and incident text and uses recorded and ongoing durations', function () {
     $owner = User::factory()->owner()->create();
     $monitor = Monitor::factory()->for($owner)->down()->create(['name' => '<script>monitor text</script>']);

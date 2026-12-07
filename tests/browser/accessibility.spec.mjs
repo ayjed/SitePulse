@@ -756,3 +756,94 @@ test('monitor action states preserve >=4.5:1 opaque contrast across themes and f
     await expect(detailConfirm).toBeHidden();
     expect(site.state().some(item => item.id === 1)).toBe(true);
 });
+
+test('F05a zero-span latency chart centers complete UTC label within 2px across viewports and themes while preserving multi-sample, empty and missing states', async ({ page, site }) => {
+    await login(page, site);
+
+    const viewports = [
+        { width: 1365, height: 900 },
+        { width: 390, height: 844 },
+        { width: 320, height: 900 },
+    ];
+
+    // 1. Empty state (/monitors/2 before seeding)
+    await page.goto(site.url + '/monitors/2');
+    await expect(page.getByText('No check samples yet.')).toBeVisible();
+    await expect(page.locator('[data-latency-plot]')).toHaveCount(0);
+
+    // 2. Single-sample zero-span chart (past UTC timestamp so <= MonitorDetail $asOf cutoff in any year)
+    const sampleDate = new Date(Date.now() - 10 * 60 * 1000);
+    const sampleIso = sampleDate.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const expectedTimeUtc = `${sampleIso.slice(11, 19)} UTC`;
+    site.seedSample(2, 120, sampleIso);
+
+    const measureCenteredAlignment = async () => page.evaluate(() => {
+        const svg = document.querySelector('svg[data-latency-plot]');
+        const dot = [...svg.querySelectorAll('path')].at(-1);
+        const footer = document.querySelector('[data-latency-axis]');
+        const spans = [...footer.querySelectorAll('span')];
+        const svgRect = svg.getBoundingClientRect();
+        const dotRect = dot.getBoundingClientRect();
+        const spanRect = spans[0].getBoundingClientRect();
+        const ctm = svg.getScreenCTM();
+        const dotCenterX = dotRect.x + dotRect.width / 2;
+        const labelCenterX = spanRect.x + spanRect.width / 2;
+        return {
+            spanCount: spans.length,
+            labelText: spans[0].textContent.trim(),
+            dotPathD: dot.getAttribute('d'),
+            ctmX360: ctm.a * 360 + ctm.e,
+            svgCenterX: svgRect.x + svgRect.width / 2,
+            dotCenterX,
+            labelCenterX,
+            deltaPx: Math.abs(dotCenterX - labelCenterX),
+        };
+    });
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+        for (const vp of viewports) {
+            await page.setViewportSize(vp);
+            await page.goto(site.url + '/monitors/2');
+            await expect(page.getByText('1 of 1 recorded checks reported latency.')).toBeVisible();
+            const m = await measureCenteredAlignment();
+            expect(m.spanCount).toBe(1);
+            expect(m.labelText).toBe(expectedTimeUtc);
+            expect(m.dotPathD).toBe('M 360 8 h 0');
+            expect(m.deltaPx, `single sample ${colorScheme} ${vp.width}px`).toBeLessThanOrEqual(2);
+            await scan(page, `F05a single-sample ${vp.width}px (${colorScheme})`);
+        }
+    }
+
+    // 3. Multiple samples sharing identical timestamp + missing latency
+    site.seedSample(2, 240, sampleIso);
+    site.seedSample(2, null, sampleIso);
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce', forcedColors: 'none' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(site.url + '/monitors/2');
+    await expect(page.getByText('2 of 3 recorded checks reported latency. Measured range 120–240 ms.')).toBeVisible();
+    await expect(page.getByText('1 check missing latency')).toBeVisible();
+    const shared = await measureCenteredAlignment();
+    expect(shared.spanCount).toBe(1);
+    expect(shared.labelText).toBe(expectedTimeUtc);
+    expect(shared.deltaPx).toBeLessThanOrEqual(2);
+
+    // 4. Multi-sample temporal span + missing latency (/monitors/1) preserves two endpoint labels
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+        for (const vp of viewports) {
+            await page.setViewportSize(vp);
+            await page.goto(site.url + '/monitors/1');
+            await expect(page.getByText('1 check missing latency')).toBeVisible();
+            const multi = await page.evaluate(() => {
+                const footer = document.querySelector('[data-latency-axis]');
+                const spans = [...footer.querySelectorAll('span')].map(s => s.textContent.trim());
+                return { spans, justifyClass: footer.className.includes('justify-between') };
+            });
+            expect(multi.justifyClass).toBe(true);
+            expect(multi.spans).toHaveLength(2);
+            expect(multi.spans[0]).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+            expect(multi.spans[1]).toMatch(/^\d{2}:\d{2}:\d{2} UTC$/);
+        }
+    }
+});

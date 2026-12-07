@@ -57,13 +57,17 @@
                                         <path d="M {{ $point['x'] }} {{ $point['y'] }} h 0" class="stroke-[var(--sp-chart-latency)]" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke" />
                                     @endforeach
                                 </svg>
-                                <div class="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-xs leading-4 text-[var(--sp-text-secondary)] tabular-nums">
-                                    <span>{{ $chart['samples']->first()->checked_at->utc()->format('H:i:s') }}</span>
-                                    @unless ($chart['samples']->first()->checked_at->equalTo($chart['samples']->last()->checked_at))
-                                        <span>{{ $chart['samples']->last()->checked_at->utc()->format('H:i:s') }} UTC</span>
+                                @php($hasZeroTimeSpan = $chart['samples']->first()->checked_at->equalTo($chart['samples']->last()->checked_at))
+                                <div
+                                    data-latency-axis
+                                    class="mt-2 flex flex-wrap items-center {{ $hasZeroTimeSpan ? 'justify-center' : 'justify-between gap-x-3 gap-y-1' }} font-mono text-xs leading-4 text-[var(--sp-text-secondary)] tabular-nums"
+                                >
+                                    @if ($hasZeroTimeSpan)
+                                        <span>{{ $chart['samples']->first()->checked_at->utc()->format('H:i:s') }} UTC</span>
                                     @else
-                                        <span>UTC</span>
-                                    @endunless
+                                        <span>{{ $chart['samples']->first()->checked_at->utc()->format('H:i:s') }}</span>
+                                        <span>{{ $chart['samples']->last()->checked_at->utc()->format('H:i:s') }} UTC</span>
+                                    @endif
                                 </div>
                             </div>
                         </div>

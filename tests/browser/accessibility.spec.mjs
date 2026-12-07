@@ -847,3 +847,228 @@ test('F05a zero-span latency chart centers complete UTC label within 2px across 
         }
     }
 });
+
+async function assertScaledTextGeometry(page, label) {
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(page.locator('html')).toHaveCSS('font-size', '32px');
+
+    const audit = await page.evaluate(() => {
+        const vw = window.innerWidth;
+        const docEl = document.documentElement;
+        const pageOverflowPx = Math.max(0, docEl.scrollWidth - vw);
+
+        function isVisible(el) {
+            if (!el || !el.isConnected) return false;
+            if (el.closest('[hidden], [aria-hidden="true"]')) return false;
+            const details = el.closest('details');
+            if (details && !details.open && !el.closest('summary')) return false;
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 2 && rect.height > 2;
+        }
+
+        function insideScrollRegion(el) {
+            let parent = el.parentElement;
+            while (parent && parent !== document.body && parent !== docEl) {
+                const st = getComputedStyle(parent);
+                if ((st.overflowX === 'auto' || st.overflowX === 'scroll') && parent.scrollWidth > parent.clientWidth + 1) {
+                    return true;
+                }
+                parent = parent.parentElement;
+            }
+            return false;
+        }
+
+        function describe(el) {
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+            return `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}(${txt})`;
+        }
+
+        const lineHeightIssues = [];
+        const clippedOrOutside = [];
+        for (const el of document.querySelectorAll('h1, h2, h3, p, a, button, summary, label, input, select, th, td, [role="alert"], [data-status-badge]')) {
+            if (!isVisible(el)) continue;
+            const st = getComputedStyle(el);
+            const fs = parseFloat(st.fontSize);
+            const lh = parseFloat(st.lineHeight);
+            if (Number.isFinite(fs) && Number.isFinite(lh) && lh + 0.5 < fs) {
+                lineHeightIssues.push({ el: describe(el), fontSize: fs, lineHeight: lh });
+            }
+
+            const clipsX = el.tagName !== 'INPUT'
+                && (st.overflowX === 'hidden' || st.overflowX === 'clip' || st.textOverflow === 'ellipsis' || st.whiteSpace === 'nowrap');
+            if (clipsX && el.scrollWidth > el.clientWidth + 2) {
+                clippedOrOutside.push({ kind: 'clipped-x', el: describe(el), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth });
+            }
+
+            if (!insideScrollRegion(el)) {
+                const rect = el.getBoundingClientRect();
+                if (rect.right > vw + 1.5 || rect.left < -1.5) {
+                    clippedOrOutside.push({ kind: 'past-viewport-x', el: describe(el), left: Math.round(rect.left), right: Math.round(rect.right), vw });
+                }
+            }
+        }
+
+        const lineRects = [];
+        for (const el of document.querySelectorAll('h1, h2, h3, p, a, button, summary, label, input, select, [role="alert"], [data-status-badge], time')) {
+            if (!isVisible(el)) continue;
+            for (const r of el.getClientRects()) {
+                if (r.width > 2 && r.height > 2) {
+                    lineRects.push({ el, r });
+                }
+            }
+        }
+
+        const overlaps = [];
+        for (let i = 0; i < lineRects.length; i++) {
+            for (let j = i + 1; j < lineRects.length; j++) {
+                const a = lineRects[i];
+                const b = lineRects[j];
+                if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+                const ow = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+                const oh = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+                if (ow > 2 && oh > 2) {
+                    overlaps.push({ a: describe(a.el), b: describe(b.el), ow: Math.round(ow), oh: Math.round(oh) });
+                }
+            }
+        }
+
+        return { pageOverflowPx, lineHeightIssues, clippedOrOutside, overlaps };
+    });
+
+    expect.soft(audit.pageOverflowPx, `${label} whole-page overflow`).toBe(0);
+    expect.soft(audit.lineHeightIssues, `${label} proportional line-height`).toEqual([]);
+    expect.soft(audit.clippedOrOutside, `${label} no clipped/past-viewport content`).toEqual([]);
+    expect.soft(audit.overlaps, `${label} no sibling line-box overlaps`).toEqual([]);
+}
+
+test('F06 200% root text sizing preserves landing and auth validation at 1280px, 768px and 320px in both themes', async ({ page, site }) => {
+    const viewports = [
+        { width: 1280, height: 720 },
+        { width: 768, height: 900 },
+        { width: 320, height: 640 },
+    ];
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+
+        for (const vp of viewports) {
+            await page.setViewportSize(vp);
+
+            await page.goto(site.url + '/', { waitUntil: 'networkidle' });
+            await assertScaledTextGeometry(page, `Landing 200% (${colorScheme}, ${vp.width}px)`);
+            for (const linkName of ['Features', 'Self-hosted', 'Documentation', 'GitHub']) {
+                if (vp.width >= 768) {
+                    await expect(page.getByRole('banner').getByRole('link', { name: linkName })).toBeVisible();
+                }
+            }
+
+            await page.goto(site.url + '/login', { waitUntil: 'networkidle' });
+            await page.fill('input[name="email"]', 'wrong@example.test');
+            await page.fill('input[name="password"]', 'wrong-password');
+            await Promise.all([page.waitForSelector('#login-error'), page.click('main button[type="submit"]')]);
+            await assertScaledTextGeometry(page, `Login error 200% (${colorScheme}, ${vp.width}px)`);
+        }
+    }
+});
+
+test('F06 200% root text sizing preserves dashboard, monitors and form workflows at 1280px, 768px and 320px in both themes', async ({ page, site }) => {
+    const viewports = [
+        { width: 1280, height: 720 },
+        { width: 768, height: 900 },
+        { width: 320, height: 640 },
+    ];
+
+    await login(page, site);
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+
+        for (const vp of viewports) {
+            await page.setViewportSize(vp);
+
+            // F06-03: Dashboard rows including long monitor name and Down · recovering badge
+            await page.goto(site.url + '/dashboard', { waitUntil: 'networkidle' });
+            await assertScaledTextGeometry(page, `Dashboard 200% (${colorScheme}, ${vp.width}px)`);
+            const recoveringRow = page.locator('ul[aria-label="Monitors"] > li', { hasText: 'pendingRecovery' });
+            await expect(recoveringRow.locator('[data-status-badge="pending_recovery"]')).toBeVisible();
+
+            // Monitors list + expanded inline Delete confirmation
+            await page.goto(site.url + '/monitors', { waitUntil: 'networkidle' });
+            const inlineDeletes = page.locator('details summary', { hasText: 'Delete' });
+            for (let i = 0; i < await inlineDeletes.count(); i++) {
+                if (await inlineDeletes.nth(i).isVisible()) {
+                    await inlineDeletes.nth(i).click();
+                    break;
+                }
+            }
+            await assertScaledTextGeometry(page, `Monitors + delete 200% (${colorScheme}, ${vp.width}px)`);
+
+            // Create form validation errors + edit form
+            await page.goto(site.url + '/monitors/create', { waitUntil: 'networkidle' });
+            await page.fill('input[name="name"]', 'Validation Check');
+            await page.fill('input[name="url"]', 'ftp://example.com');
+            await Promise.all([page.waitForSelector('#monitor-form-errors'), page.click('main button[type="submit"]')]);
+            await assertScaledTextGeometry(page, `Create validation error 200% (${colorScheme}, ${vp.width}px)`);
+
+            await page.goto(site.url + '/monitors/1/edit', { waitUntil: 'networkidle' });
+            await assertScaledTextGeometry(page, `Edit form 200% (${colorScheme}, ${vp.width}px)`);
+        }
+    }
+});
+
+test('F06 200% root text sizing preserves monitor details, charts and delete disclosures at 1280px, 768px and 320px in both themes', async ({ page, site }) => {
+    const sampleIso = new Date(Date.now() - 10 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    site.seedSample(19, 120, sampleIso);
+
+    const viewports = [
+        { width: 1280, height: 720 },
+        { width: 768, height: 900 },
+        { width: 320, height: 640 },
+    ];
+
+    await login(page, site);
+
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce', forcedColors: 'none' });
+
+        for (const vp of viewports) {
+            await page.setViewportSize(vp);
+
+            // F06-02: Monitor detail with long name/URL, multi-sample chart, latency table & expanded Delete Monitor
+            await page.goto(site.url + '/monitors/1', { waitUntil: 'networkidle' });
+            await page.locator('details summary', { hasText: 'Latency data table' }).click();
+            await page.locator('details summary', { hasText: 'Delete Monitor' }).click();
+            await assertScaledTextGeometry(page, `Monitor 1 detail 200% (${colorScheme}, ${vp.width}px)`);
+
+            const detailBounds = await page.evaluate(() => {
+                const h1 = document.querySelector('#main-content').getBoundingClientRect();
+                const panelEl = document.querySelector('#monitor-delete-warning').parentElement;
+                const panel = panelEl.getBoundingClientRect();
+                const btn = panelEl.querySelector('button[type="submit"]').getBoundingClientRect();
+                return {
+                    h1Width: Math.round(h1.width),
+                    confirmInsidePanel: btn.left >= panel.left - 1 && btn.right <= panel.right + 1,
+                };
+            });
+            expect(detailBounds.h1Width, `Detail heading width at ${vp.width}px (${colorScheme})`).toBeGreaterThanOrEqual(vp.width >= 768 ? 280 : 180);
+            expect(detailBounds.confirmInsidePanel, `Delete confirm bounded at ${vp.width}px (${colorScheme})`).toBe(true);
+
+            // Empty chart state (/monitors/2) and F05a single-sample chart state (/monitors/19)
+            await page.goto(site.url + '/monitors/2', { waitUntil: 'networkidle' });
+            await expect(page.getByText('No check samples yet.')).toBeVisible();
+            await assertScaledTextGeometry(page, `Empty chart detail 200% (${colorScheme}, ${vp.width}px)`);
+
+            await page.goto(site.url + '/monitors/19', { waitUntil: 'networkidle' });
+            await assertScaledTextGeometry(page, `Single-sample chart detail 200% (${colorScheme}, ${vp.width}px)`);
+            const f05aDelta = await page.evaluate(() => {
+                const svg = document.querySelector('svg[data-latency-plot]');
+                const dot = [...svg.querySelectorAll('path')].at(-1).getBoundingClientRect();
+                const span = document.querySelector('[data-latency-axis] span').getBoundingClientRect();
+                return Math.abs((dot.x + dot.width / 2) - (span.x + span.width / 2));
+            });
+            expect(f05aDelta, `F05a centered at ${vp.width}px (${colorScheme}) 200%`).toBeLessThanOrEqual(2);
+        }
+    }
+});

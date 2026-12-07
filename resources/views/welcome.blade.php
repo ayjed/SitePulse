@@ -33,19 +33,19 @@
         ];
     @endphp
 
-    <div class="min-h-screen overflow-x-clip bg-[var(--sp-bg-canvas)] text-[var(--sp-text-primary)]">
+    <div class="min-h-screen bg-[var(--sp-bg-canvas)] text-[var(--sp-text-primary)]">
         <header class="mx-auto w-full max-w-[1344px] px-4 pt-3 sm:px-6 lg:px-8" data-mobile-nav-root>
             <nav aria-label="Primary" class="flex flex-col py-2">
-                <div class="flex items-center justify-between gap-2 md:gap-6">
-                    <div class="flex min-w-0 items-center gap-6 lg:gap-8">
+                <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:gap-x-6">
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2 lg:gap-x-8">
                         <a
                             href="{{ url('/') }}"
-                            class="inline-flex min-h-[44px] shrink-0 items-center rounded-[var(--sp-radius-control)] transition-opacity hover:opacity-90"
+                            class="inline-flex min-h-[44px] max-w-full shrink-0 items-center rounded-[var(--sp-radius-control)] transition-opacity hover:opacity-90"
                         >
                             <x-sitepulse-logo variant="horizontal" size="sm" label="SitePulse" />
                         </a>
 
-                        <div class="hidden items-center gap-6 md:flex">
+                        <div class="hidden flex-wrap items-center gap-x-6 gap-y-1 md:flex">
                             <a
                                 href="#features"
                                 class="inline-flex min-h-[44px] items-center rounded-[var(--sp-radius-control)] text-sm font-medium text-[var(--sp-text-primary)] transition-colors hover:text-[var(--sp-text-link)]"
@@ -69,12 +69,12 @@
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 items-center gap-1.5 sm:gap-3">
+                    <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:gap-3">
                         <a
                             href="{{ $githubUrl }}"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-[var(--sp-radius-control)] px-2 text-sm font-medium text-[var(--sp-text-primary)] transition-colors hover:bg-[var(--sp-bg-hover)] hover:text-[var(--sp-text-link)] md:min-w-0 md:px-3"
+                            class="inline-flex min-h-[44px] min-w-[44px] max-w-full items-center justify-center gap-2 rounded-[var(--sp-radius-control)] px-2 text-sm font-medium text-[var(--sp-text-primary)] transition-colors hover:bg-[var(--sp-bg-hover)] hover:text-[var(--sp-text-link)] md:min-w-0 md:px-3"
                         >
                             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                                 <path d="M9 1.5C4.85775 1.5 1.5 4.863 1.5 9.01275C1.5 12.3315 3.64875 15.1477 6.62925 16.1407C7.00425 16.2098 7.14075 15.978 7.14075 15.7785C7.14075 15.6007 7.13475 15.1275 7.131 14.5012C5.0445 14.955 4.60425 13.494 4.60425 13.494C4.26375 12.6255 3.77175 12.3945 3.77175 12.3945C3.09075 11.9295 3.8235 11.9385 3.8235 11.9385C4.57575 11.991 4.971 12.7125 4.971 12.7125C5.64 13.86 6.72675 13.5285 7.1535 13.3365C7.2225 12.8512 7.416 12.5205 7.6305 12.333C5.9655 12.1433 4.21425 11.4983 4.21425 8.61975C4.21425 7.8 4.50675 7.12875 4.986 6.60375C4.90875 6.414 4.6515 5.64975 5.0595 4.61625C5.0595 4.61625 5.6895 4.41375 7.122 5.38575C7.73407 5.21882 8.36558 5.13383 9 5.133C9.6375 5.136 10.2788 5.21925 10.878 5.38575C12.3098 4.41375 12.9383 4.6155 12.9383 4.6155C13.3478 5.64975 13.0898 6.414 13.0133 6.60375C13.4933 7.12875 13.7843 7.8 13.7843 8.61975C13.7843 11.5057 12.03 12.141 10.3598 12.327C10.629 12.5588 10.8683 13.017 10.8683 13.7183C10.8683 14.7218 10.8593 15.5325 10.8593 15.7785C10.8593 15.9795 10.9943 16.2135 11.3753 16.14C12.8687 15.6391 14.167 14.6815 15.0866 13.4025C16.0062 12.1236 16.5006 10.588 16.5 9.01275C16.5 4.863 13.1415 1.5 9 1.5Z" fill="currentColor" />
@@ -84,7 +84,7 @@
 
                         <a
                             href="{{ $authActionUrl }}"
-                            class="inline-flex min-h-[44px] items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-3.5 py-2 text-sm font-semibold text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)] md:px-4 md:font-normal"
+                            class="inline-flex min-h-[44px] max-w-full items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-3.5 py-2 text-center text-sm font-semibold text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)] md:px-4 md:font-normal"
                         >
                             @auth
                                 Dashboard
@@ -153,18 +153,18 @@
         <main id="main-content" tabindex="-1" class="mx-auto w-full max-w-[1344px] px-4 sm:px-6 lg:px-8">
             <section class="pt-5 pb-6 lg:grid lg:grid-cols-[minmax(0,500px)_minmax(0,1fr)] lg:items-center lg:gap-10 lg:py-[52px]">
                 <div class="min-w-0">
-                    <div class="inline-flex items-center gap-2 rounded-full border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] px-3 py-1 text-xs font-semibold leading-4 text-[var(--sp-text-primary)]">
+                    <div class="inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] px-3 py-1 text-xs font-semibold leading-[1.333] text-[var(--sp-text-primary)]">
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M7.00008 1.16675C3.77841 1.16675 1.16675 3.78241 1.16675 7.01C1.16675 9.59125 2.838 11.7817 5.15617 12.554C5.44783 12.6077 5.554 12.4274 5.554 12.2722C5.554 12.134 5.54933 11.7659 5.54641 11.2788C3.92358 11.6317 3.58116 10.4954 3.58116 10.4954C3.31633 9.81991 2.93367 9.64025 2.93367 9.64025C2.404 9.27858 2.97391 9.28558 2.97391 9.28558C3.559 9.32642 3.86641 9.88758 3.86641 9.88758C4.38675 10.7801 5.232 10.5222 5.56392 10.3729C5.61758 9.9955 5.76808 9.73825 5.93492 9.59242C4.63991 9.44483 3.27783 8.94317 3.27783 6.70433C3.27783 6.06675 3.50533 5.54467 3.87808 5.13633C3.818 4.98875 3.61791 4.39433 3.93525 3.5905C3.93525 3.5905 4.42525 3.433 5.53942 4.189C6.01547 4.05916 6.50664 3.99306 7.00008 3.99241C7.49591 3.99475 7.99467 4.0595 8.46075 4.189C9.57433 3.433 10.0632 3.58991 10.0632 3.58991C10.3817 4.39433 10.181 4.98875 10.1215 5.13633C10.4948 5.54467 10.7212 6.06675 10.7212 6.70433C10.7212 8.949 9.35675 9.44308 8.05766 9.58775C8.26708 9.768 8.45317 10.1244 8.45317 10.6698C8.45317 11.4503 8.44617 12.0809 8.44617 12.2722C8.44617 12.4286 8.55117 12.6106 8.8475 12.5534C10.0091 12.1638 11.0189 11.419 11.7341 10.4243C12.4494 9.42954 12.8339 8.23518 12.8334 7.01C12.8334 3.78241 10.2212 1.16675 7.00008 1.16675Z" fill="currentColor" />
                         </svg>
                         <span>Open source · Self-hosted</span>
                     </div>
 
-                    <h1 class="mt-3.5 text-[34px] leading-[40px] font-bold tracking-[-0.02em] text-[var(--sp-text-primary)] lg:mt-4 lg:text-[48px] lg:leading-[54px]">
+                    <h1 class="mt-3.5 break-words text-[2.125rem] leading-[1.18] font-bold tracking-[-0.02em] text-[var(--sp-text-primary)] lg:mt-4 lg:text-[3rem] lg:leading-[1.125]">
                         Know when your<br class="hidden sm:inline"> websites go down.
                     </h1>
 
-                    <p class="mt-3.5 text-[15px] leading-[22px] text-[var(--sp-text-secondary)] lg:mt-4 lg:text-[17px] lg:leading-[26px]">
+                    <p class="mt-3.5 text-[0.9375rem] leading-[1.47] text-[var(--sp-text-secondary)] lg:mt-4 lg:text-[1.0625rem] lg:leading-[1.53]">
                         A self-hosted website monitoring tool that checks uptime, tracks TLS certificate expiry and helps you respond to incidents quickly.
                     </p>
 
@@ -173,7 +173,7 @@
                             href="{{ $githubUrl }}"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--sp-radius-control)] border border-[var(--sp-action-primary-border)] bg-[var(--sp-action-primary-bg)] px-5 py-2.5 text-[15px] font-semibold text-[var(--sp-action-primary-text)] transition-colors hover:bg-[var(--sp-action-primary-hover)] active:bg-[var(--sp-action-primary-active)] sm:w-auto"
+                            class="inline-flex min-h-[44px] w-full max-w-full items-center justify-center gap-2 rounded-[var(--sp-radius-control)] border border-[var(--sp-action-primary-border)] bg-[var(--sp-action-primary-bg)] px-5 py-2.5 text-center text-[0.9375rem] leading-snug font-semibold text-[var(--sp-action-primary-text)] transition-colors hover:bg-[var(--sp-action-primary-hover)] active:bg-[var(--sp-action-primary-active)] sm:w-auto"
                         >
                             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                                 <path d="M9 1.5C4.85775 1.5 1.5 4.863 1.5 9.01275C1.5 12.3315 3.64875 15.1477 6.62925 16.1407C7.00425 16.2098 7.14075 15.978 7.14075 15.7785C7.14075 15.6007 7.13475 15.1275 7.131 14.5012C5.0445 14.955 4.60425 13.494 4.60425 13.494C4.26375 12.6255 3.77175 12.3945 3.77175 12.3945C3.09075 11.9295 3.8235 11.9385 3.8235 11.9385C4.57575 11.991 4.971 12.7125 4.971 12.7125C5.64 13.86 6.72675 13.5285 7.1535 13.3365C7.2225 12.8512 7.416 12.5205 7.6305 12.333C5.9655 12.1433 4.21425 11.4983 4.21425 8.61975C4.21425 7.8 4.50675 7.12875 4.986 6.60375C4.90875 6.414 4.6515 5.64975 5.0595 4.61625C5.0595 4.61625 5.6895 4.41375 7.122 5.38575C7.73407 5.21882 8.36558 5.13383 9 5.133C9.6375 5.136 10.2788 5.21925 10.878 5.38575C12.3098 4.41375 12.9383 4.6155 12.9383 4.6155C13.3478 5.64975 13.0898 6.414 13.0133 6.60375C13.4933 7.12875 13.7843 7.8 13.7843 8.61975C13.7843 11.5057 12.03 12.141 10.3598 12.327C10.629 12.5588 10.8683 13.017 10.8683 13.7183C10.8683 14.7218 10.8593 15.5325 10.8593 15.7785C10.8593 15.9795 10.9943 16.2135 11.3753 16.14C12.8687 15.6391 14.167 14.6815 15.0866 13.4025C16.0062 12.1236 16.5006 10.588 16.5 9.01275C16.5 4.863 13.1415 1.5 9 1.5Z" fill="currentColor" />
@@ -183,7 +183,7 @@
 
                         <a
                             href="{{ $authActionUrl }}"
-                            class="inline-flex min-h-[44px] w-full items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-5 py-2.5 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)] sm:w-auto"
+                            class="inline-flex min-h-[44px] w-full max-w-full items-center justify-center rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-action-secondary-bg)] px-5 py-2.5 text-center text-sm leading-snug font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-action-secondary-hover)] sm:w-auto"
                         >
                             @auth
                                 Dashboard
@@ -193,7 +193,7 @@
                         </a>
                     </div>
 
-                    <ul class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-medium text-[var(--sp-text-secondary)] lg:mt-5">
+                    <ul class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.8125rem] leading-[1.385] font-medium text-[var(--sp-text-secondary)] lg:mt-5">
                         <li class="inline-flex items-center gap-1.5">
                             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" class="text-[var(--sp-text-link)]">
                                 <path d="M2.91675 7.00016L5.83341 9.91683L11.6667 4.0835" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -370,66 +370,66 @@
                 </div>
             </section>
 
-            <section id="features" class="grid grid-cols-1 gap-5 pt-6 pb-6 md:grid-cols-3 md:gap-9 lg:pt-6 lg:pb-10">
-                <div class="flex items-start gap-3.5">
-                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
+            <section id="features" class="grid grid-cols-1 gap-5 pt-6 pb-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] md:gap-9 lg:pt-6 lg:pb-10">
+                <div class="flex min-w-0 items-start gap-3.5">
+                    <div class="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M2.5 9.99984H5.83333L8.33333 4.1665L11.6667 15.8332L14.1667 9.99984H17.5" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <h2 class="text-base font-semibold leading-[22px] text-[var(--sp-text-primary)]">Uptime monitoring</h2>
-                        <p class="mt-1 text-sm leading-5 text-[var(--sp-text-secondary)]">
+                        <h2 class="break-words text-base font-semibold leading-[1.375] text-[var(--sp-text-primary)]">Uptime monitoring</h2>
+                        <p class="mt-1 break-words text-sm leading-5 text-[var(--sp-text-secondary)]">
                             Check HTTP and HTTPS endpoints at 1–60 minute intervals and get a clear status at a glance.
                         </p>
                     </div>
                 </div>
 
-                <div class="flex items-start gap-3.5">
-                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
+                <div class="flex min-w-0 items-start gap-3.5">
+                    <div class="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M4.99992 9.1665H14.9999C15.9204 9.1665 16.6666 9.9127 16.6666 10.8332V15.8332C16.6666 16.7536 15.9204 17.4998 14.9999 17.4998H4.99992C4.07944 17.4998 3.33325 16.7536 3.33325 15.8332V10.8332C3.33325 9.9127 4.07944 9.1665 4.99992 9.1665Z" stroke="currentColor" stroke-width="1.66667" />
                             <path d="M6.66675 9.16667V5.83333C6.66675 4.94928 7.01794 4.10143 7.64306 3.47631C8.26818 2.85119 9.11603 2.5 10.0001 2.5C10.8841 2.5 11.732 2.85119 12.3571 3.47631C12.9822 4.10143 13.3334 4.94928 13.3334 5.83333V9.16667" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" />
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <h2 class="text-base font-semibold leading-[22px] text-[var(--sp-text-primary)]">TLS certificate monitoring</h2>
-                        <p class="mt-1 text-sm leading-5 text-[var(--sp-text-secondary)]">
+                        <h2 class="break-words text-base font-semibold leading-[1.375] text-[var(--sp-text-primary)]">TLS certificate monitoring</h2>
+                        <p class="mt-1 break-words text-sm leading-5 text-[var(--sp-text-secondary)]">
                             Inspect remote certificate expiry dates during probes so you're alerted before renewal deadlines.
                         </p>
                     </div>
                 </div>
 
-                <div class="flex items-start gap-3.5">
-                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
+                <div class="flex min-w-0 items-start gap-3.5">
+                    <div class="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] text-[var(--sp-text-link)]">
                         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M15 6.6665C15 5.34042 14.4732 4.06865 13.5355 3.13097C12.5979 2.19329 11.3261 1.6665 10 1.6665C8.67392 1.6665 7.40215 2.19329 6.46447 3.13097C5.52678 4.06865 5 5.34042 5 6.6665C5 12.4998 2.5 14.1665 2.5 14.1665H17.5C17.5 14.1665 15 12.4998 15 6.6665Z" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" stroke-linejoin="round" />
                             <path d="M11.4414 17.5C11.2949 17.7526 11.0846 17.9622 10.8316 18.1079C10.5786 18.2537 10.2918 18.3304 9.99977 18.3304C9.70779 18.3304 9.42093 18.2537 9.16792 18.1079C8.9149 17.9622 8.70461 17.7526 8.55811 17.5" stroke="currentColor" stroke-width="1.66667" stroke-linecap="round" />
                         </svg>
                     </div>
                     <div class="min-w-0">
-                        <h2 class="text-base font-semibold leading-[22px] text-[var(--sp-text-primary)]">Incident alerts</h2>
-                        <p class="mt-1 text-sm leading-5 text-[var(--sp-text-secondary)]">
+                        <h2 class="break-words text-base font-semibold leading-[1.375] text-[var(--sp-text-primary)]">Incident alerts</h2>
+                        <p class="mt-1 break-words text-sm leading-5 text-[var(--sp-text-secondary)]">
                             See when something goes down, transitions through recovering, or resolves with queued alerts.
                         </p>
                     </div>
                 </div>
             </section>
 
-            <section id="self-hosted" class="rounded-[14px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] p-[18px] lg:flex lg:items-center lg:justify-between lg:gap-9 lg:px-9 lg:py-7">
-                <div class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 lg:max-w-[760px] lg:grid-cols-[52px_minmax(0,1fr)] lg:items-start lg:gap-x-4 lg:gap-y-1">
-                    <div class="col-start-1 row-start-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] text-[var(--sp-text-link)] lg:row-span-2 lg:h-[52px] lg:w-[52px]">
+            <section id="self-hosted" class="rounded-[14px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-selected)] p-[18px] lg:flex lg:flex-wrap lg:items-center lg:justify-between lg:gap-9 lg:px-9 lg:py-7">
+                <div class="grid min-w-0 flex-1 grid-cols-[44px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 lg:max-w-[760px] lg:grid-cols-[52px_minmax(0,1fr)] lg:items-start lg:gap-x-4 lg:gap-y-1">
+                    <div class="col-start-1 row-start-1 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] text-[var(--sp-text-link)] lg:row-span-2 lg:h-[52px] lg:w-[52px]">
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                             <path d="M16 18L22 12L16 6M8 6L2 12L8 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </div>
-                    <h2 class="col-start-2 row-start-1 text-lg font-semibold leading-6 text-[var(--sp-text-primary)] lg:text-xl lg:leading-[26px]">Open source and self-hosted</h2>
-                    <p class="col-span-2 row-start-2 text-sm leading-[21px] text-[var(--sp-text-secondary)] lg:col-span-1 lg:col-start-2">
+                    <h2 class="col-start-2 row-start-1 break-words text-lg font-semibold leading-[1.333] text-[var(--sp-text-primary)] lg:text-xl lg:leading-[1.3]">Open source and self-hosted</h2>
+                    <p class="col-span-2 row-start-2 break-words text-sm leading-[1.5] text-[var(--sp-text-secondary)] lg:col-span-1 lg:col-start-2">
                         Keep control of your monitoring, your data and your infrastructure. Built on Laravel and Livewire to run cleanly on SQLite WAL or MySQL 8.0 with a 1-minute scheduler.
                     </p>
                 </div>
 
-                <ul class="mt-4 flex shrink-0 flex-col gap-2 text-[13px] font-medium leading-[18px] text-[var(--sp-text-primary)] lg:mt-0">
+                <ul class="mt-4 flex min-w-0 max-w-full flex-col gap-2 text-[0.8125rem] font-medium leading-[1.385] text-[var(--sp-text-primary)] lg:mt-0">
                     <li class="inline-flex items-center gap-2">
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" class="shrink-0 text-[var(--sp-text-link)]">
                             <path d="M2.91675 7.00016L5.83341 9.91683L11.6667 4.0835" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -456,12 +456,12 @@
             <div class="flex flex-col gap-3 border-t border-[var(--sp-border-subtle)] pt-5 md:flex-row md:items-center md:justify-between lg:pt-6">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <x-sitepulse-logo variant="horizontal" size="sm" label="SitePulse" />
-                    <span class="text-xs leading-4 text-[var(--sp-text-secondary)] sm:text-[13px] sm:leading-[18px]">
+                    <span class="text-xs leading-4 text-[var(--sp-text-secondary)] sm:text-[0.8125rem] sm:leading-[1.385]">
                         A self-hosted website monitoring tool.
                     </span>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-[var(--sp-text-primary)] sm:gap-x-6 sm:text-[13px]">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-medium text-[var(--sp-text-primary)] sm:gap-x-6 sm:text-[0.8125rem]">
                     <a
                         href="{{ $githubUrl }}"
                         target="_blank"

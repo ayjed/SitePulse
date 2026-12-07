@@ -186,7 +186,7 @@
     </section>
 
     <section
-        class="overflow-hidden rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)]"
+        class="sp-overview-table rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)]"
         aria-labelledby="monitor-overview-heading"
     >
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sp-border-subtle)] px-4 py-3.5 sm:px-6">
@@ -260,7 +260,7 @@
             </div>
         @else
             <div
-                class="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.55fr)] gap-4 border-b border-[var(--sp-border-subtle)] bg-[var(--sp-bg-subtle)] px-6 py-2.5 text-xs font-semibold leading-4 text-[var(--sp-text-secondary)] md:grid dark:bg-[var(--sp-bg-canvas)]"
+                class="sp-overview-head border-b border-[var(--sp-border-subtle)] bg-[var(--sp-bg-subtle)] text-xs font-semibold leading-4 text-[var(--sp-text-secondary)] dark:bg-[var(--sp-bg-canvas)]"
                 aria-hidden="true"
             >
                 <span>Monitor</span>
@@ -273,9 +273,9 @@
                 @foreach ($monitors as $monitor)
                     <li
                         wire:key="monitor-overview-{{ $monitor->id }}"
-                        class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5 px-4 py-4 md:grid md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.55fr)] md:items-center md:gap-4 md:px-6 md:py-3.5"
+                        class="sp-overview-row"
                     >
-                        <div class="w-fit min-w-0 max-w-full shrink-0 md:w-auto">
+                        <div class="sp-overview-row-title">
                             <a
                                 href="{{ route('monitors.show', $monitor) }}"
                                 class="inline-flex min-h-[44px] max-w-full items-center rounded-[var(--sp-radius-xs)] py-1 text-base font-medium leading-6 text-[var(--sp-text-primary)] underline decoration-[var(--sp-border-strong)] underline-offset-4 transition-colors hover:text-[var(--sp-text-link)] hover:decoration-current"
@@ -287,12 +287,12 @@
                             </p>
                         </div>
 
-                        <div class="shrink-0">
+                        <div class="sp-overview-row-status">
                             <span class="sr-only">Status:</span> <x-monitor-status-badge :status="$monitor->status" />
                         </div>
 
-                        <div class="w-full text-xs leading-4 text-[var(--sp-text-secondary)] md:w-auto md:text-sm md:leading-5">
-                            <span class="font-medium md:sr-only">Last check (UTC):</span>
+                        <div class="sp-overview-row-meta">
+                            <span class="sp-overview-cell-label">Last check (UTC):</span>
                             @if ($monitor->last_checked_at)
                                 <time class="font-mono" datetime="{{ $monitor->last_checked_at->utc()->toIso8601String() }}">{{ $monitor->last_checked_at->utc()->format('Y-m-d H:i:s') }}</time>
                             @else
@@ -300,8 +300,8 @@
                             @endif
                         </div>
 
-                        <div class="w-full text-xs leading-4 text-[var(--sp-text-secondary)] md:w-auto md:text-sm md:leading-5">
-                            <span class="font-medium md:sr-only">Latency:</span>
+                        <div class="sp-overview-row-meta">
+                            <span class="sp-overview-cell-label">Latency:</span>
                             @if ($monitor->last_checked_at && $monitor->last_latency_ms !== null)
                                 <span class="font-mono">{{ $monitor->last_latency_ms }} ms</span>
                             @else

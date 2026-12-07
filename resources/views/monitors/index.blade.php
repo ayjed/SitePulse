@@ -68,7 +68,7 @@
                     @foreach ($monitors as $monitor)
                         <li class="min-w-0 rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] px-4 py-3.5 shadow-[var(--sp-shadow-1)]">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h2 class="w-fit min-w-0 max-w-full shrink-0 text-base font-medium leading-6">
+                                <h2 class="w-fit min-w-0 max-w-full text-base font-medium leading-6">
                                     <a
                                         href="{{ route('monitors.show', $monitor) }}"
                                         class="inline-flex min-h-[44px] max-w-full items-center rounded-[var(--sp-radius-xs)] py-1 text-[var(--sp-text-primary)] underline decoration-[var(--sp-border-strong)] underline-offset-4 transition-colors hover:text-[var(--sp-text-link)] hover:decoration-current"
@@ -76,7 +76,7 @@
                                         <span class="wrap-anywhere">{{ $monitor->name }}</span>
                                     </a>
                                 </h2>
-                                <div class="shrink-0">
+                                <div class="min-w-0 max-w-full">
                                     <x-monitor-status-badge :status="$monitor->status" />
                                 </div>
                             </div>

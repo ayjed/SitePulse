@@ -102,7 +102,11 @@ Automated M4 Light, Dark and Forced-Colors verification ran on `4a37c5afde39fe13
 - **`M4-B`:** Windows Dark and Light **Contrast Themes** (`forced-colors`).
 - **`M4-C`:** Hover/focus extra content (`1.4.13`) and flashing/motion (`2.3.1`).
 
-Human M4 verification has **not** started yet and awaits maintainer authorization.
+Human M4 verification completed (see update below); **M5–M7** human verification awaits maintainer authorization on the isolated M5–M7 fixture.
+
+### M4 reconciled update (2026-12-07, `07a2880`)
+
+On corrected candidate `07a288010b78e8af9cf8ef843f18d0a84172419d`, the maintainer reported **55/55** Edge and Windows Contrast Themes checks passing with zero recorded failures: **`M4-A` `22/22`** (Light/Dark contrast, focus visibility, status badges and **`F05a` centered single-sample UTC timestamp alignment** confirmed visually at desktop, `390 px` and `320 px`), **`M4-B` `21/21`** (actual Windows **Night sky** and **Desert** Contrast Themes with original Windows appearance restored), and **`M4-C` `12/12`** (no unexpected hover/focus content, visibly unsafe motion or rapid flashing observed). Cumulative reconciled human functional passes across `4a37c5a` (`M1` `67/67`, `M2` `60/60`, `M3` `71/71`) and `07a2880` (`M4` `55/55`): **`253/253`**. **`F05a` is formally CLOSED on `07a2880`**. Quantitative CSS/JS motion inspection supplements `M4-C` without replacing PEAT/hardware luminance testing (see the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md#m4-human-reconciliation-and-f05a-closure-2026-12-07-07a2880)).
 
 ## M5 — Orientation
 
@@ -110,11 +114,27 @@ Human M4 verification has **not** started yet and awaits maintainer authorizatio
 
 In Edge DevTools use the device toolbar and rotate a narrow viewport from portrait to landscape. Visit each principal route, operate forms and history, and expand deletion confirmation. Expect the feature set to stay usable and the page to fit. Record both CSS sizes, the affected route and any local scrollbar. A physical-device test, if needed, uses a loopback fixture on that device.
 
+### M5 automated baseline and compact human group (2026-12-07, `07a2880`)
+
+Automated M5 sweeps passed **`32/32`** checks on `07a2880` (`320×640`, `390×844`, `640×320`, `844×390`: `0` `@media (orientation)` locks, `0 px` whole-page overflow, `0` clipped controls, `0` overlaps, `0.0 px` `F05a` delta, usable `[role="region"]` table scrollboxes). Complete the compact Edge DevTools orientation check in **4 steps**:
+1. Open `/` and `/login` (trigger `#login-error` once with invalid credentials). Toggle `390×844` Portrait ↔ `844×390` Landscape (and `320×640` ↔ `640×320` on `/`), open/close **Menu** at `< 768 px` vs verify horizontal header links at `844×390`, confirm no whole-page horizontal scrollbar or clipped actions.
+2. Sign in and inspect `/dashboard` in both `390×844` and `844×390`: confirm summary cards, status badges, Refresh, and pagination stay readable and operable without whole-page horizontal overflow.
+3. Open `/monitors` (+ expanded inline `Delete` confirmation), `/monitors/create` (+ trigger validation error), and `/monitors/1/edit` in `320×640`, `640×320`, and `844×390`: confirm inputs, labels, hints, and inline delete warnings remain reachable via vertical scrolling without clipping.
+4. Open `/monitors/1` and `/monitors/19` (`F05a`) in `640×320` and `844×390`: expand **Latency data table** and **Delete Monitor**, confirm zero whole-page horizontal scroll while **Check history** / **Incident history** scroll locally within their card boxes (`640×320`), and verify `F05a` UTC label stays centered below the plotted dot on `/monitors/19`.
+
 ## M6 — Native resize and reflow
 
 **Criteria** 1.4.4 and 1.4.10.
 
 Use Edge's Zoom menu to test 200% on every route, completing input and detail workflows. Then start from a 1280 CSS-pixel viewport at 100% and test 400%, or record an equivalent 320 CSS-pixel layout. Expect readable text and usable controls without page-level two-dimensional scrolling. Data tables that require two dimensions may scroll within their own region. Record actual viewport dimensions and any loss of content. Test OS text scaling where relevant. Reset zoom with Ctrl+0 and restore OS settings.
+
+### M6 automated baseline and compact human group (2026-12-07, `07a2880`)
+
+Automated CSS viewport reflow (`1280×720`, `768×900`, `640×360`, `320×640`, `visualViewport.scale = 1`) passed **`36/36`** checks + `2/2` empty checks at `100%` text size, whereas **`200%` root text-only scaling** (`html { font-size: 200% }` at `1280×720` and `768×900`) uncovered 3 open defects (**`F06-01`**, **`F06-02`**, **`F06-03`**; see the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md#m5-m6-and-m7-automated-verification-and-sc-144-defects-2026-12-07-07a2880)). Viewport resizing does **not** replace native browser zoom (`visualViewport.scale`); verify actual Edge zoom + text sizing in **4 steps**:
+1. Maximize or size an Edge desktop window to approximately **`1280` CSS px** at **100%** zoom, open DevTools Console and record `window.innerWidth` (confirm `~1280`).
+2. Press **Ctrl+`+`** in Edge until zoom reads **200%**, record `window.innerWidth` (expected `~640` CSS px), and walk `/`, `/login` (with `#login-error`), `/dashboard`, `/monitors`, `/monitors/create` (validation error), `/monitors/1` (chart labels, status badges, expanded **Delete Monitor**, Check/Incident tables), and `/monitors/19`. Expect reflow with zero page-level horizontal scrollbar; localized table horizontal scrollbars are intentional.
+3. Press **Ctrl+`+`** in Edge to **400%** from that same window, record `window.innerWidth` (expected `~320` CSS px), and repeat spot-checks across `/`, `/login`, `/dashboard`, `/monitors`, `/monitors/1/edit`, and `/monitors/1` (**Delete Monitor** expanded + history tables): confirm zero lost controls/text and only localized table scrolling. Reset Edge zoom with **Ctrl+`0`**.
+4. *(Optional SC 1.4.4 cross-check)* In Edge **Settings → Appearance → Customize fonts** (or OS Text size at `1280`/`768` width), set text size to `200%` / `Large` and confirm whether known issues **`F06-01`** (`/` header overlap), **`F06-02`** (`/monitors/1` squeezed H1 / overflow at `768 px`), and **`F06-03`** (`/dashboard` badge overlap at `768 px`) reproduce cleanly, then restore default browser/OS font settings.
 
 ## M7 — Text spacing
 
@@ -129,6 +149,15 @@ document.head.appendChild(sitepulseSpacing);
 ```
 
 Check overlap, clipping, reading order and operability at normal and narrow layout. Record the affected element and viewport if any function or text is lost.
+
+### M7 automated baseline and reversible human procedure (2026-12-07, `07a2880`)
+
+Automated M7 verification passed **`32/32`** Desktop (`1365×900`) and Mobile (`390×844`) Light & Dark sweeps + `2/2` empty Mobile Dark checks (`0 px` whole-page overflow, `0` functional clips/overlaps). Complete human spot-checks at **desktop (~`1365 px`)** and **narrow mobile (`390 px`)** in **Light and Dark** (if practical, after testing Edge M5/M6):
+1. Navigate to the target route and prepare any stateful view first (`/` w/ mobile Menu open, `/login` `#login-error`, `/dashboard`, `/monitors` w/ inline `Delete` expanded, `/monitors/create` validation error, `/monitors/1/edit`, `/monitors/1` w/ **Latency data table** and **Delete Monitor** expanded).
+2. In Edge DevTools Console, apply (test-only, non-persistent) spacing overrides or store a reversible toggle helper:
+   `window.__spSpacing ??= Object.assign(document.createElement('style'), { textContent: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' }); document.head.appendChild(window.__spSpacing);`
+3. Inspect headings, nav links, status badges, buttons, validation banners, chart summaries, history tables, and delete confirmations for clipped labels, overlapping controls, or hidden text. Ignore decorative hero card ellipsis truncation inside `/` (`aria-hidden="true"` mockup) unless operational UI clips.
+4. **Revert cleanly:** Run `window.__spSpacing?.remove()` in Console or press **F5 / Ctrl+R** to reload the page before navigating or ending the session.
 
 ## M8 — Idle session and recovery
 

@@ -106,20 +106,64 @@ test('tabs can extend together and a completed sign out revokes both views', asy
     const other = await page.context().newPage();
     await loadEdit(other, site);
     const field = page.getByLabel('Monitor Name');
+    const otherField = other.getByLabel('Monitor Name');
     await field.fill('Draft across tabs');
+    await otherField.fill('Second tab draft');
     expect(site.ageOwnerSession(32)).toBe(1);
     await Promise.all([synchronize(page), synchronize(other)]);
-    const results = Promise.all([page, other].map(async tab => {
-        const action = tab.getByRole('button', { name: 'Stay signed in' });
-        await expect(action).toBeVisible();
-        const response = tab.waitForResponse('**/session/extend');
-        await action.press('Enter');
-        return (await response).status();
-    }));
-    expect(await results).toEqual([200, 200]);
+
+    const pageAction = page.getByRole('button', { name: 'Stay signed in' });
+    const otherAction = other.getByRole('button', { name: 'Stay signed in' });
+    await expect(pageAction).toBeVisible();
+    await expect(otherAction).toBeVisible();
+
+    // Sequential extension: one tab extending before the second activates dismisses the idle warning cleanly.
+    const pageFirstExtend = page.waitForResponse('**/session/extend');
+    const otherAutoSync = other.waitForResponse('**/session/status');
+    await pageAction.press('Enter');
+    expect((await pageFirstExtend).status()).toBe(200);
+    expect((await otherAutoSync).status()).toBe(200);
+    await expect(pageAction).toBeHidden();
+    await expect(otherAction).toBeHidden();
     await expect(field).toHaveValue('Draft across tabs');
+    await expect(otherField).toHaveValue('Second tab draft');
+
+    // Concurrent extension: while page has an extension in flight, activity from other must not abort it.
+    expect(site.ageOwnerSession(32)).toBe(1);
+    await Promise.all([synchronize(page), synchronize(other)]);
+    await expect(pageAction).toBeVisible();
+    await expect(otherAction).toBeVisible();
+
+    let deliver;
+    const hold = new Promise(resolve => { deliver = resolve; });
+    let firstInFlight;
+    const firstReached = new Promise(resolve => { firstInFlight = resolve; });
+    await page.route('**/session/extend', async route => {
+        const response = await route.fetch();
+        firstInFlight();
+        await hold;
+        await route.fulfill({ response }).catch(() => {});
+    }, { times: 1 });
+
+    const pageConcurrent = page.waitForResponse('**/session/extend');
+    try {
+        await pageAction.press('Enter');
+        await firstReached;
+        const otherConcurrent = other.waitForResponse('**/session/extend');
+        await otherAction.press('Enter');
+        expect((await otherConcurrent).status()).toBe(200);
+    } finally {
+        deliver?.();
+    }
+    expect((await pageConcurrent).status()).toBe(200);
+    await expect(pageAction).toBeHidden();
+    await expect(otherAction).toBeHidden();
+    await expect(field).toHaveValue('Draft across tabs');
+    await expect(otherField).toHaveValue('Second tab draft');
+
     await other.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(other.getByRole('heading', { name: 'Owner Sign In' })).toBeVisible();
+    await expect(page.getByRole('main', { name: 'Sign in again' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
     await expect(field).toHaveCount(0);
 });

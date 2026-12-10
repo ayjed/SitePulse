@@ -28,6 +28,7 @@ function watchOwnerSession(controls, channel) {
     let inFlight;
     let previousFocus;
     let concealedFocus;
+    let originalTitle;
     let checkedExpiry = false;
     let finished = false;
 
@@ -57,6 +58,10 @@ function watchOwnerSession(controls, channel) {
     function revealContent() {
         const restore = unconfirmed.contains(document.activeElement) || document.activeElement === document.body;
         unconfirmed.hidden = true;
+        if (originalTitle !== undefined) {
+            document.title = originalTitle;
+            originalTitle = undefined;
+        }
         content.hidden = false;
         if (restore && concealedFocus?.isConnected) {
             concealedFocus.focus({ preventScroll: true });
@@ -201,6 +206,8 @@ function watchOwnerSession(controls, channel) {
                 concealContent();
                 clearWarning(false);
                 if (unconfirmed.hidden) {
+                    originalTitle ??= document.title;
+                    document.title = 'Check your session | SitePulse';
                     unconfirmed.hidden = false;
                     if (!document.hidden) unconfirmed.focus();
                     announcement.textContent = 'Your session could not be verified.';

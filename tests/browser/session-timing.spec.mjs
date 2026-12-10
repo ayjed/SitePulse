@@ -17,6 +17,17 @@ async function synchronize(page) {
     return status;
 }
 
+async function expectSingleMainAndAxe(page, label) {
+    const result = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+    expect(result.violations.map(({ id }) => id), label + ' wcag violations').toEqual([]);
+    const landmarks = await new AxeBuilder({ page })
+        .withRules(['landmark-one-main', 'landmark-no-duplicate-main', 'landmark-main-is-top-level', 'page-has-heading-one'])
+        .analyze();
+    expect(landmarks.violations.map(({ id }) => id), label + ' landmark/heading violations').toEqual([]);
+}
+
 test('keyboard renewal keeps the edit, restores focus and allows the original form to save', async ({ page, site }) => {
     await page.clock.install();
     await login(page, site);
@@ -63,9 +74,24 @@ test('idle input and timing reads do not renew and an expired edit is removed', 
     const rejected = await page.request.post(site.url + '/session/extend', { headers });
     expect([401, 419]).toContain(rejected.status());
     expect(rejected.headers()['cache-control']).toContain('no-store');
+    await expect(page.getByRole('main')).toHaveCount(1);
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skip).toHaveAttribute('href', '#main-content');
+    await expect(page.locator('#main-content')).toBeVisible();
     await synchronize(page);
-    await expect(page.locator('[data-session-expired]')).toBeFocused();
+    const expired = page.getByRole('main', { name: 'Sign in again' });
+    await expect(expired).toBeVisible();
+    await expect(expired).toBeFocused();
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in again' })).toBeVisible();
+    await expect(page).toHaveTitle('Sign in again | SitePulse');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByText('Your session ended. Sign in again to continue.')).toBeAttached();
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveCount(0);
     await expect(field).toHaveCount(0);
+    await expectSingleMainAndAxe(page, 'Expired session view');
+    await page.keyboard.press('Tab');
+    await expect(expired.getByRole('link', { name: 'Go to sign in' })).toBeFocused();
     expect(site.state().find(row => row.id === 2).name).toBe('Empty monitor');
     await page.getByRole('link', { name: 'Go to sign in' }).click();
     await expect(page.getByRole('heading', { name: 'Owner Sign In' })).toBeVisible();
@@ -146,8 +172,8 @@ test('warning fits with forced colors and text spacing and passes axe in both th
     for (const colorScheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
         await expect(action).toBeVisible();
-        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-        expect(result.violations.map(({ id }) => id)).toEqual([]);
+        await expect(page.getByRole('main')).toHaveCount(1);
+        await expectSingleMainAndAxe(page, 'Warning view in ' + colorScheme);
     }
     await page.emulateMedia({ forcedColors: 'active' });
     await expect(action).toBeVisible();
@@ -162,6 +188,8 @@ test('warning fits with forced colors and text spacing and passes axe in both th
 test('failed resume checks conceal the owner view until a verified retry restores the draft', async ({ page, site }) => {
     await login(page, site);
     await loadEdit(page, site);
+    const originalTitle = await page.title();
+    await expect(page.getByRole('main')).toHaveCount(1);
     const field = page.getByLabel('Monitor Name');
     await field.fill('Draft held during recovery');
     await page.route('**/session/status', route => route.abort(), { times: 1 });
@@ -169,13 +197,38 @@ test('failed resume checks conceal the owner view until a verified retry restore
         window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
         window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
     });
-    const recovery = page.getByRole('region', { name: 'Check your session' });
+    const recovery = page.getByRole('main', { name: 'Check your session' });
+    await expect(recovery).toBeVisible();
     await expect(recovery).toBeFocused();
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1, name: 'Check your session' })).toBeVisible();
+    await expect(page).toHaveTitle('Check your session | SitePulse');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByText('Your session could not be verified.')).toBeAttached();
     await expect(page.locator('#owner-session-content')).toBeHidden();
+    await expect(field).toBeHidden();
+    await expect(page.getByRole('textbox', { name: /Monitor Name/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /save|update/i })).toHaveCount(0);
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveCount(0);
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await expectSingleMainAndAxe(page, 'Unconfirmed session view in ' + colorScheme);
+    }
+    await page.keyboard.press('Tab');
+    await expect(recovery.getByRole('button', { name: 'Check session again' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(recovery.getByRole('button', { name: 'Sign out' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(recovery.getByRole('button', { name: 'Check session again' })).toBeFocused();
     const response = page.waitForResponse('**/session/status');
-    await recovery.getByRole('button', { name: 'Check session again' }).press('Enter');
+    await page.keyboard.press('Enter');
     expect((await response).status()).toBe(200);
     await expect(recovery).toBeHidden();
+    await expect(page).toHaveTitle(originalTitle);
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.locator('#main-content')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
     await expect(field).toHaveValue('Draft held during recovery');
     await expect(field).toBeFocused();
 });

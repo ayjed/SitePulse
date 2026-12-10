@@ -43,7 +43,7 @@
             </div>
         </section>
 
-        <section
+        <main
             hidden
             tabindex="-1"
             aria-labelledby="session-check-title"
@@ -74,9 +74,9 @@
                     </button>
                 </form>
             </div>
-        </section>
+        </main>
 
-        <section
+        <main
             hidden
             tabindex="-1"
             aria-labelledby="session-ended-title"
@@ -95,6 +95,6 @@
             >
                 Go to sign in
             </a>
-        </section>
+        </main>
     </div>
 </div>

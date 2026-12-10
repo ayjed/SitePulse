@@ -1,6 +1,6 @@
 # P05-05 manual accessibility walkthrough
 
-**Status** Gate OPEN. Corrected application candidate `07a288010b78e8af9cf8ef843f18d0a84172419d` fixes `F05a` zero-time-span latency chart alignment (`478` PHP tests / `3,430` assertions and `35` Playwright tests passed, `0 px` timestamp displacement across `1365`/`390`/`320 px`). Earlier reconciled M1 (`67/67`), M2 (`60/60`), M3 (`71/71`; **198 combined human passes, 0 failures**; `F03` closed functionally) and pre-fix M4 contrast automation belong to prior candidate `4a37c5afde39fe135ee4e06f950481de3be3c722` and are preserved distinctly in the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md). `F05a` remains **OPEN** pending brief visual confirmation in `M4-A`. Verbatim Narrator speech and manual scroll offsets remain uncaptured, and human M4–M9 verification remains due. Record the exact candidate commit before any manual testing.
+**Status** Gate OPEN. Current application candidate [`191a1a9f7a91b2841a688deafda5f1ac32742da1`](https://github.com/ayjed/SitePulse/commit/191a1a9f7a91b2841a688deafda5f1ac32742da1) on Draft PR #24 holds **`F06-01`, `F06-02`, and `F06-03` formally CLOSED** following maintainer `M5`–`M7` verification (**`95/95` passes, `0` failures**: `M5` `21/21`, `M6-A` `19/19`, `M6-B` `22/22`, `M7` `33/33`; permanent SC `1.4.4` Playwright tests `accessibility.spec.mjs` `26 passed` of `38` total, `478` PHP tests, `131/131` M5–M7 automation). Earlier preserved passes on `4a37c5a` (`M1` `67/67`, `M2` `60/60`, `M3` `71/71`, `F03` functional closure) and `07a2880` (`M4` `55/55`, `F05a` formal closure) bring cumulative human functional passes to **`348/348`** (`0` failures). M8 automated verification, `F05b` landmark analysis (**OPEN**), Chromium `Cache-Control: no-store` BFCache verification, and the isolated `1-minute` cached fixture are prepared below (`M8 Groups A–H` and holistic `M9` await maintainer execution; verbatim Narrator speech and `F05b` human confirmation remain open). Record the exact candidate commit before any manual testing.
 
 ## Start the isolated fixture
 
@@ -114,13 +114,9 @@ On corrected candidate `07a288010b78e8af9cf8ef843f18d0a84172419d`, the maintaine
 
 In Edge DevTools use the device toolbar and rotate a narrow viewport from portrait to landscape. Visit each principal route, operate forms and history, and expand deletion confirmation. Expect the feature set to stay usable and the page to fit. Record both CSS sizes, the affected route and any local scrollbar. A physical-device test, if needed, uses a loopback fixture on that device.
 
-### M5 automated baseline and compact human group (2026-12-07, `191a1a9`)
+### M5 reconciled update (2026-12-10, `191a1a9`)
 
-Automated M5 sweeps passed **`32/32`** checks on corrected candidate `191a1a9` (`320×640`, `390×844`, `640×320`, `844×390`: `0` `@media (orientation)` locks, `0 px` whole-page overflow, `0` clipped controls, `0` overlaps, `0.0 px` `F05a` delta, usable `[role="region"]` table scrollboxes). Complete the compact Edge DevTools orientation check in **4 steps**:
-1. Open `/` and `/login` (trigger `#login-error` once with invalid credentials). Toggle `390×844` Portrait ↔ `844×390` Landscape (and `320×640` ↔ `640×320` on `/`), open/close **Menu** at `< 768 px` vs verify wrapped/horizontal header links (`Tab` focus visibility spot check on changed header) at `844×390`, confirm no whole-page horizontal scrollbar or clipped actions.
-2. Sign in and inspect `/dashboard` in both `390×844` and `844×390`: confirm summary cards, status badges (`Down · recovering`), Refresh, and pagination stay readable and operable without whole-page horizontal overflow.
-3. Open `/monitors` (+ expanded inline `Delete` confirmation), `/monitors/create` (+ trigger validation error), and `/monitors/1/edit` in `320×640`, `640×320`, and `844×390`: confirm inputs, labels, hints, and inline delete warnings remain reachable via vertical scrolling without clipping.
-4. Open `/monitors/1` and `/monitors/19` (`F05a`) in `640×320` and `844×390`: expand **Latency data table** and **Delete Monitor**, confirm zero whole-page horizontal scroll while **Check history** / **Incident history** scroll locally within their card boxes (`640×320`), and verify `F05a` UTC label stays centered below the plotted dot on `/monitors/19`.
+Automated M5 sweeps (`32/32` on `191a1a9`) and maintainer Edge DevTools human testing reported **`21/21` passed, `0` failures** across portrait (`320×640`, `390×844`) and landscape (`640×320`, `844×390`) layouts (additional observations: none recorded). All `F06` orientation/overflow checks stayed clean.
 
 ## M6 — Native resize and reflow
 
@@ -128,16 +124,12 @@ Automated M5 sweeps passed **`32/32`** checks on corrected candidate `191a1a9` (
 
 Use Edge's Zoom menu to test 200% on every route, completing input and detail workflows. Then start from a 1280 CSS-pixel viewport at 100% and test 400%, or record an equivalent 320 CSS-pixel layout. Expect readable text and usable controls without page-level two-dimensional scrolling. Data tables that require two dimensions may scroll within their own region. Record actual viewport dimensions and any loss of content. Test OS text scaling where relevant. Reset zoom with Ctrl+0 and restore OS settings.
 
-### M6 automated baseline and compact human group (2026-12-07, `191a1a9`)
+### M6 reconciled update & formal F06 closure (2026-12-10, `191a1a9`)
 
-On corrected candidate `191a1a9`, automated M6 sweeps passed **`63/63`** checks (`1280×720`, `768×900`, `640×360`, `320×640` at `100%` text size + `1280×720`, `768×900`, `320×640` at `200%` root text size, `0` issues; plus `2/2` empty `320 px` checks) alongside `3/3` permanent `F06` regression suites in [accessibility.spec.mjs](../../tests/browser/accessibility.spec.mjs). Viewport resizing (`visualViewport.scale = 1`) does **not** replace actual Edge browser zoom or human visual/keyboard checks; **`F06-01`, `F06-02`, and `F06-03` stay OPEN** until targeted human checks below are reconciled:
-1. **Native Edge 200% & 400% zoom (`window.innerWidth` tracking):** Maximize or size Edge to roughly **`1280` CSS px** at **100%** zoom and record `window.innerWidth` in Console. Press **Ctrl+`+`** to **200%**, record `window.innerWidth` (`~640`), and walk `/`, `/login` (`#login-error`), `/dashboard`, `/monitors`, `/monitors/create` error, `/monitors/1` (badges, chart labels, expanded **Delete Monitor**, Check/Incident tables), and `/monitors/19`. Then zoom to **400%**, record `window.innerWidth` (`~320`), spot-check the same routes without whole-page horizontal scrolling (localized table scrollbars allowed), and reset with **Ctrl+`0`**.
-2. **REQUIRED Supplementary SC 1.4.4 `200%` text-only resizing (`1280 px`, `768 px`, and `320 px` targeted `F06-01`–`F06-03` confirmation):**
-   - Size Edge at **`1280` CSS px** (`100%` zoom), open DevTools Console, and inject (reversible on reload or `.remove()`):
-     `window.__spText200 ??= Object.assign(document.createElement('style'), { textContent: 'html { font-size: 200% !important; }' }); document.head.appendChild(window.__spText200);` *(or use Edge Settings → Appearance → Customize fonts / Minimum font size = `200%` / double default size and restore afterward).*
-   - **`F06-01` check on `/`:** Confirm top nav (`Features`, `Self-hosted`, `Documentation`, `GitHub`, `Owner sign in`) wraps cleanly without overlapping, all `#features` headings/cards adapt with crisp non-overlapping line-heights, and `"Open source and self-hosted"` never overlaps its body paragraph; also tab through wrapped header links to verify visible focus indicators.
-   - **`F06-03` check on `/dashboard`:** Confirm all 6 status badges (`Down · recovering` on `pendingRecovery`) and `Last check (UTC)` timestamps switch cleanly into non-overlapping cards with `0` horizontal scroll and legible focus/borders.
-   - **`F06-02` check on `/monitors/1` (plus `768 px` DevTools check):** Resize to **`768×900`** (then spot-check **`320×640`**), reapply `window.__spText200`, expand **Delete Monitor**, confirm the long monitor `<h1>` stays wide and readable (no 1-character vertical column), `Permanently delete monitor` stays inside its confirmation border box, `Tab`/`Cancel deletion` remain keyboard-focusable without page-level horizontal overflow while history tables still scroll locally, then remove `window.__spText200?.remove()` (or restore Edge font settings).
+On corrected candidate [`191a1a9f7a91b2841a688deafda5f1ac32742da1`](https://github.com/ayjed/SitePulse/commit/191a1a9f7a91b2841a688deafda5f1ac32742da1), automated M6 sweeps (`63/63` + `2/2` empty + permanent SC `1.4.4` Playwright tests) reconciled with maintainer human Edge verification:
+- **`M6-A` (Native Edge browser zoom): `19/19` passed.** Recorded `window.innerWidth`: `1280 px` at `100%`, `640 px` at `200%`, `320 px` at `400%`; original zoom restored; additional observations: none recorded.
+- **`M6-B` (Text-only resizing, `200%` root font-size override): `22/22` passed.** Tested `1280×720`, `768×900`, and `320×640` in Light & Dark themes; confirmed `F06-01`, `F06-02`, and `F06-03`; original settings restored; additional observations: none recorded.
+- **`F06-01`, `F06-02`, and `F06-03` are formally CLOSED on `191a1a9`** (combined M6 human passes: `41/41`; see the [criterion matrix](P05_05_ACCESSIBILITY_EVIDENCE.md#m5-m7-human-reconciliation-formal-f06-closure-and-m8m9-readiness-2026-12-10-191a1a9)).
 
 ## M7 — Text spacing
 
@@ -153,30 +145,67 @@ document.head.appendChild(sitepulseSpacing);
 
 Check overlap, clipping, reading order and operability at normal and narrow layout. Record the affected element and viewport if any function or text is lost.
 
-### M7 automated baseline and reversible human procedure (2026-12-07, `191a1a9`)
+### M7 reconciled update (2026-12-10, `191a1a9`)
 
-Automated M7 verification on corrected candidate `191a1a9` passed **`32/32`** Desktop (`1365×900`) and Mobile (`390×844`) Light & Dark sweeps + `2/2` empty Mobile Dark checks (`0 px` whole-page overflow, `0` functional clips/overlaps). Complete human spot-checks at **desktop (~`1365 px`)** and **narrow mobile (`390 px`)** in **Light and Dark**:
-1. Navigate to the target route and prepare any stateful view first (`/` w/ mobile Menu open, `/login` `#login-error`, `/dashboard`, `/monitors` w/ inline `Delete` expanded, `/monitors/create` validation error, `/monitors/1/edit`, `/monitors/1` w/ **Latency data table** and **Delete Monitor** expanded).
-2. In Edge DevTools Console, apply (test-only, non-persistent) spacing overrides:
-   `window.__spSpacing ??= Object.assign(document.createElement('style'), { textContent: '* { line-height:1.5 !important; letter-spacing:.12em !important; word-spacing:.16em !important } p { margin-bottom:2em !important }' }); document.head.appendChild(window.__spSpacing);`
-3. Inspect headings, wrapped nav links, status badges, buttons, validation banners, chart summaries, history tables, and delete confirmations for clipped labels, overlapping controls, or hidden text. Ignore decorative hero card ellipsis truncation inside `/` (`aria-hidden="true"` mockup) unless operational UI clips.
-4. **Revert cleanly:** Run `window.__spSpacing?.remove()` in Console or press **F5 / Ctrl+R** to reload the page before navigating or ending the session.
+Automated M7 WCAG `1.4.12` checks (`32/32` + `2/2` empty) and maintainer human Edge testing reported **`33/33` passed, `0` failures** at Desktop `1365×900` and Mobile `390×844` in Light & Dark themes (no loss of essential content or functionality; original browser appearance restored; additional observations: none recorded). Combined M5–M7 human passes: **`95/95`**, bringing cumulative `M1`–`M7` passes to **`348/348`** (`0` failures).
 
 ## M8 — Idle session and recovery
 
-**Criteria** 2.2.1, 2.4.2, 3.1.1, 3.3.1 and 4.1.3.
+**Criteria** 2.2.1, 2.4.2, 3.1.1, 3.3.1, 4.1.3 (plus `F05b` landmark checks touching 1.3.1, 2.4.1, 4.1.2, and visual checks touching 1.4.3, 1.4.4, 1.4.10, 1.4.11, 2.1.1, 2.4.7).
 
-1. Use the same PowerShell launcher at the top of this guide. In the launcher code replace `startSite(false)` with `startSite(false, { sessionLifetime: 1, cacheConfig: true })`. This changes only the disposable fixture. Open the printed loopback URL. Keep the terminal and its one-run password out of evidence.
-2. Start Narrator with **Win+Ctrl+Enter**. Sign in, open **Monitors**, then **Edit Empty monitor** using Tab and Enter. Replace the Monitor Name with **Timing draft**. Leave focus in the name field and keep the tab visible. The warning should appear after about 30 seconds. Use a stopwatch to record the visible response window. Expect at least 20 seconds in the active, connected fixture. Listen for the dialog title and description. Confirm that the visible countdown does not repeatedly interrupt speech.
-3. Press Tab to **Stay signed in**, then Space. Expect to hear the successful extension, return to the focused name field and find **Timing draft** intact. Record focus and actual speech. Confirm the edit has not been saved by the extension. Now use **Update Monitor** in the edit form and verify the renamed monitor appears.
-4. Edit the same monitor again, type **Expired draft**, and leave the tab visible without extending. Expect the warning, then **Sign in again** at expiry. The expired form is removed and its draft was not saved. Record the title, focus and spoken result. Use Tab and Enter on **Go to sign in**, sign in again, and confirm the saved name is **Timing draft**. An expired draft is discarded on purpose.
-5. With the fixture still running, open the same edit in two tabs. Extend with the keyboard in one tab and return to the other. Expect the second tab to reflect the newer deadline without losing its draft. Then sign out in the first tab and return to the second. Expect the stale owner view to be removed. Try switching away or sleeping the device past expiry and check the response on return. Record this separately from the visible warning timing.
-6. With an unsaved draft and time still remaining, switch away, set Edge DevTools Network to **Offline**, then return to the owner tab. Check that the owner view stays concealed and **Check your session** offers a keyboard-operable retry. Restore the network and activate **Check session again** if needed. Expect the draft and useful focus to return only after the server confirms the session. Repeat with browser Back where the browser restores a saved page. If it loads a fresh page, record that browser behavior. Test an expired session separately and expect a fresh sign-in instead of the draft.
-7. Repeat the warning in both themes, at native zoom and with a Windows contrast theme. Record browser and Narrator versions, candidate SHA, actual warning time, focus, speech, outcome and any sanitized evidence. If the warning, announcements, keyboard action, restored focus or expiry differ from expectations, record a failure and link it to the matrix. Stop the fixture with Ctrl+C and restore the original OS settings.
+**Automated baseline & short-session fixture (`191a1a9`):** [OwnerSessionTimingTest](../../tests/Feature/OwnerSessionTimingTest.php) (`8/8` passed, `172` assertions), [OwnerAuthenticationTest](../../tests/Feature/OwnerAuthenticationTest.php) (`24/24`), [session-timing.spec.mjs](../../tests/browser/session-timing.spec.mjs) (rerun `6/6` passed after an initial test-3 `BroadcastChannel` race timeout), and dedicated M8 Playwright checks (`11/11` UI renewals, `36/36` `100%`/`200%` `axe-core` & reduced-motion checks, `forcedColors` computed contrast, `no-store` BFCache `persisted: false`) passed on `191a1a9`. **`F05b` remains OPEN**: hiding or emptying `#owner-session-content` removes `<main>`, `<header>`, and the skip link (`visibleMainCount: 0`; `allMainCount: 0` on expiry), leaving `<section aria-labelledby>` `region` landmarks (`Check your session` / `Sign in again`). Do **not** infer BFCache restoration from ordinary HTTP reloads; Edge manual checks below use the isolated `sessionLifetime: 1, cacheConfig: true` fixture (`30 s` warning window, opt-ins disabled, array mail, PHP outbound functions disabled).
+
+### Fixture command (WSL2 / PowerShell, when starting manually)
+
+```js
+import { startSite } from './tests/browser/fixture.mjs';
+const site = await startSite(false, { sessionLifetime: 1, cacheConfig: true });
+console.log('Open ' + site.url + '/login');
+console.log('Account: owner@example.test');
+console.log('One-run password: ' + site.password);
+process.once('SIGINT', async () => { await site.stop(); });
+```
+
+### Compact M8 human groups (Groups A–H)
+
+Record **Edge version**, **Windows build**, **Windows Narrator version** (`Narrator.exe` details / Win+Ctrl+Enter), **actual warning duration (seconds)**, **extension count**, **focus targets**, and **verbatim Narrator speech** wherever spoken output is tested. Never copy historical 2026-12-04 estimates or passwords into evidence.
+
+- **Group A — Session warning & Narrator announcement:**
+  1. Start Narrator (`Win+Ctrl+Enter`), open the printed loopback `/login` URL, sign in as `owner@example.test`, and open `/monitors/2/edit` (`Empty monitor`).
+  2. Leave focus in **Monitor Name** (`#name`) and keep the tab active (`~30 s`). Start a stopwatch as soon as **Your session is about to expire** appears (`expect >= 20 s` remaining, configured `30 s`). Wait at least `5 s` listening to Narrator before acting so any countdown repetition (`2026-12-04` conflicting note) can be confirmed cleanly.
+  3. Record actual stopwatch time (if expired during wait, sign back in and reopen `/monitors/2/edit`), whether focus entered the dialog (`tabindex="-1"`), exact spoken dialog title/description, and whether countdown updates interrupted speech.
+- **Group B — At least 10 successive manual session extensions:**
+  1. On `/monitors/2/edit` (`Timing draft` typed in `#name`, left **unsaved**), wait `~30 s` for each warning across **at least `10` consecutive warning cycles** (`~5 min` total at `1 min` lifetime), pressing `Tab` -> `Stay signed in` (`Space` or `Enter`) each time.
+  2. Record exact count completed (`>= 10`), confirm every cycle returns `Timing draft` intact with focus back on `#name` and does **not** save early, then verify all M1–M3 monitor names remain unchanged until explicit **Update Monitor**.
+- **Group C — Unsaved draft & keyboard focus preservation:**
+  1. Immediately verify/repeat one full cycle on `/monitors/2/edit` (`Timing draft` in `#name`, focus stays in `#name`), activate **Stay signed in** with `Space`, and record verbatim Narrator speech for the extension live announcement (`Session extended. You can continue working.`).
+  2. Type another character right away without clicking or pressing `Tab` to verify keyboard focus restored directly to `#name`. Then press `Tab` / **Update Monitor** (`Enter`) and confirm **Empty monitor** saves cleanly as **Timing draft**.
+- **Group D — Session expiry, concealed content & accessible Sign in again state (`F05b`):**
+  1. Reopen `/monitors/2/edit`, type **Expired draft** in `#name`, and stay idle through the warning (`~60 s` total) until expiry.
+  2. Confirm the edit form is **removed** from view, document title becomes **Sign in again | SitePulse**, and listen to Narrator (`Your session ended. Sign in again to continue.` + `Sign in again` `<h1>`). Test Narrator **landmark/heading navigation** (`D` / `H` in scan mode) to verify **`F05b`**: record whether navigating by landmarks finds the region clearly without a `<main>` landmark.
+  3. Activate **Go to sign in** (`Enter`), sign back in, and confirm `/monitors` still shows **Timing draft** (not `Expired draft`).
+- **Group E — Multi-tab synchronization & sign-out:**
+  1. Open `/monitors/2/edit` in **Tab 1** (`Draft tab 1`) and **Tab 2** (`Draft tab 2`). Wait `~30 s` until warning appears. In **Tab 1**, extend using **Stay signed in** (`Enter`); switch immediately to **Tab 2** -> confirm warning dismissed cleanly via cross-tab sync and `Draft tab 2` stays intact.
+  2. In **Tab 1**, activate **Sign out** -> switch back to **Tab 2** -> confirm Tab 2 detects session termination, removes the editing form, displays **Sign in again**, and announces session end (`record speech`).
+  3. Optional sleep/background check (separate from active stopwatch timing): sign in again in one tab, switch away or minimize Edge `> 65 s`, refocus tab -> verify warning never blocks concealed expiry handling and **Sign in again** renders cleanly.
+- **Group F — Offline verification failure & recovery (`F05b`):**
+  1. Sign in, open `/monitors/2/edit`, type `Offline draft`, wait `10 s` (still valid), then open Edge DevTools (**F12**) -> **Network** -> set throttling to **Offline**. Switch focus briefly out of the page (e.g. click DevTools toolbar / Alt+Tab) and click back into the document.
+  2. Confirm `#owner-session-content` immediately hides (**concealed**), **Check your session** (`<h1>`) appears (`F05b` check: test Narrator landmark/heading navigation and record exact speech: `Your session could not be verified.`), and activating **Check session again** while still offline keeps content safely concealed.
+  3. Before the `60 s` server deadline elapses, set **No throttling**, activate **Check session again** by keyboard -> confirm `Offline draft` and `#name` focus restore only after server confirmation. *(Repeat with offline past `65 s` cleanly if time permits: confirm recovery transitions directly to **Sign in again**.)*
+- **Group G — Browser history, BFCache eligibility & `F05b`:**
+  1. Open Edge DevTools **Console** (enable **Preserve log**) and **Network** (enable **Preserve log**). Note owner routes send `Cache-Control: no-store`. Before navigating, paste this listener in Console on `/monitors/2/edit`:
+     `window.__bfLog ??= true; window.addEventListener('pageshow', e => console.log('M8_PAGESHOW', { persisted: e.persisted, path: location.pathname, contentHidden: document.getElementById('owner-session-content')?.hidden ?? null }));`
+  2. Perform three real **Back (`Alt+Left`)** tests and record **`M8_PAGESHOW.persisted`**, **Network document status** (`200`/redirect vs `bfcache`), any DOM exposure, and Narrator output (note `persisted === false` + HTTP request is an **ordinary HTTP navigation**, **NOT** BFCache restoration):
+     - **G1 (Authenticated):** `/monitors/2/edit` -> click `Monitors` -> press **Back**.
+     - **G2 (Signed out):** `/monitors/2/edit` -> click **Sign out** -> on `/login`, press **Back** (confirm redirect/login screen without exposing edit form).
+     - **G3 (Expired):** Wait for **Sign in again** on `/monitors/2/edit` -> click **Go to sign in** -> on `/login`, press **Back** (`Check F05b` behavior + confirm no form restoration).
+- **Group H — Targeted visual accessibility at native zoom & Windows Contrast Themes:**
+  1. View **Your session is about to expire**, **Check your session** (brief DevTools **Offline** -> refocus), and **Sign in again** in **Light** and **Dark** themes at **200%** and **400%** native Edge zoom (`from ~1280 px`, check `Ctrl+0` afterward), verifying legible text, wrapping, focus outlines, and zero whole-page horizontal overflow.
+  2. Repeat a quick visual/Tab check of Warning & Expired states under Windows **Settings → Accessibility → Contrast themes** (**Night sky** dark and **Desert** light), verifying button borders and focus highlights remain distinct, then **restore original Windows appearance** and close the fixture when authorized (`Ctrl+C`).
 
 ## M9 — Applicability and final evidence
 
-Walk all 50 criteria against the pinned candidate. Recheck absent media, automatic updates, keyboard shortcuts, motion, gestures, hover/focus content and foreign-language passages. Verify each N/A reason and each open manual observation. Record the browsers and AT combinations and why they cover the intended scope. If Edge with Narrator leaves applicable behavior unverified, select and record another relevant browser/AT combination or keep that item open. Map the deferred requirements to the checklist below, retest failures, then request explicit maintainer approval on that commit. [Mandatory release gate](../phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)
+Walk all 50 criteria against the pinned candidate using the [50-criterion gap inventory](P05_05_ACCESSIBILITY_EVIDENCE.md#preliminary-m9-readiness-and-50-criterion-gap-inventory-191a1a9). Recheck absent media, automatic updates, keyboard shortcuts, motion, gestures, hover/focus content and foreign-language/mixed-name passages. Verify each N/A reason, `F05b` disposition, verbatim Narrator transcripts and each open manual observation. Record the browsers and AT combinations and why they cover the intended scope. If Edge with Narrator leaves applicable behavior unverified, select and record another relevant browser/AT combination or keep that item open. Map the deferred requirements to the checklist below, retest failures, then request explicit maintainer approval on that commit. [Mandatory release gate](../phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)
 
 | Deferred review | Walkthrough |
 | --- | --- |

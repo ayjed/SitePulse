@@ -17,10 +17,17 @@
     </head>
     <body class="min-h-screen bg-[var(--sp-bg-canvas)] text-[var(--sp-text-primary)] antialiased">
         @if (request()->routeIs('dashboard', 'monitors.*'))
-            @include('partials.owner-session-warning')
-            <div id="owner-session-content">
-                <a href="#main-content" class="skip-link font-medium">Skip to main content</a>
-                @yield('body')
+            <div data-owner-session
+                @if (session('owner_session_started')) data-session-started @endif
+                data-status-url="{{ route('owner-session.status', absolute: false) }}"
+                data-extend-url="{{ route('owner-session.extend', absolute: false) }}"
+                data-page-token="{{ csrf_token() }}">
+                @include('partials.owner-session-warning')
+                <div id="owner-session-content">
+                    <a href="#main-content" class="skip-link font-medium">Skip to main content</a>
+                    @yield('body')
+                </div>
+                @include('partials.owner-session-fallback')
             </div>
         @else
             @if (request()->routeIs('login') && session('owner_session_ended'))

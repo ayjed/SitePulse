@@ -599,7 +599,7 @@ test('dashboard requires authentication and authenticated users are redirected a
     $dashboard->assertOk()
         ->assertSee('Dashboard')
         ->assertSee('Alex Owner')
-        ->assertSee('Sign Out')
+        ->assertSee('Sign out')
         ->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('X-Content-Type-Options', 'nosniff');
 

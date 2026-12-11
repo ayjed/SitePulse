@@ -5,6 +5,7 @@ use App\Enums\IncidentStatus;
 use App\Livewire\MonitorDetail;
 use App\Models\Monitor;
 use App\Models\User;
+use App\Support\Dashboard\LatencyChart;
 use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\Contracts\MultiTransportDriverInterface;
@@ -217,6 +218,45 @@ test('latency handles single, constant and missing-only measurements', function 
     'missing only' => [[null], 'No latency measurements in this range.', null],
 ]);
 
+test('latency x-axis centers complete UTC label on zero time span and keeps endpoints on multi-sample ranges', function () {
+    $owner = User::factory()->owner()->create();
+    $time = CarbonImmutable::parse('2026-12-07 12:00:00', 'UTC');
+    $this->actingAs($owner)->travelTo($time);
+
+    // 1. Single sample (zero temporal span): centered single timestamp including UTC
+    $single = Monitor::factory()->operational()->for($owner)->create();
+    $single->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 120]);
+    $singleHtml = $this->get(route('monitors.show', $single))->assertOk()->getContent();
+    expect($singleHtml)
+        ->toContain('1 of 1 recorded checks reported latency.')
+        ->toContain('justify-center')
+        ->toContain('<span>12:00:00 UTC</span>')
+        ->not->toContain('<span>UTC</span>');
+
+    // 2. Multiple samples sharing an identical timestamp + missing latency: centered single timestamp + missing message
+    $coincident = Monitor::factory()->operational()->for($owner)->create();
+    $coincident->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 120]);
+    $coincident->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => null]);
+    $coincidentHtml = $this->get(route('monitors.show', $coincident))->assertOk()->getContent();
+    expect($coincidentHtml)
+        ->toContain('1 of 2 recorded checks reported latency.')
+        ->toContain('1 check missing latency')
+        ->toContain('justify-center')
+        ->toContain('<span>12:00:00 UTC</span>')
+        ->not->toContain('<span>UTC</span>');
+
+    // 3. Multi-sample temporal span: preserve start/end justify-between labels
+    $ranged = Monitor::factory()->operational()->for($owner)->create();
+    $ranged->checkResults()->create(['checked_at' => $time->subMinutes(5), 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 95]);
+    $ranged->checkResults()->create(['checked_at' => $time, 'status' => CheckResultStatus::SUCCESS, 'latency_ms' => 130]);
+    $rangedHtml = $this->get(route('monitors.show', $ranged))->assertOk()->getContent();
+    expect($rangedHtml)
+        ->toContain('2 of 2 recorded checks reported latency.')
+        ->toContain('justify-between')
+        ->toContain('<span>11:55:00</span>')
+        ->toContain('<span>12:00:00 UTC</span>');
+});
+
 test('detail escapes monitor and incident text and uses recorded and ongoing durations', function () {
     $owner = User::factory()->owner()->create();
     $monitor = Monitor::factory()->for($owner)->down()->create(['name' => '<script>monitor text</script>']);
@@ -364,4 +404,62 @@ test('detail shows a generic recoverable error without exposing database details
     Livewire::actingAs($owner)->test(MonitorDetail::class, ['monitor' => $monitor])
         ->assertSee('Monitor history is temporarily unavailable.')->assertDontSee('sensitive-connection-canary')
         ->call('refreshSnapshot')->assertSee('Observed-check uptime')->assertDontSee('Monitor history is temporarily unavailable.');
+});
+
+test('detail names the check history table, omits bridging segments across missing latency samples, and shows tls status without extra queries', function () {
+    $owner = User::factory()->owner()->create();
+    $now = CarbonImmutable::parse('2026-11-28 12:00:00', 'UTC');
+    $this->actingAs($owner)->travelTo($now);
+
+    $httpsMonitor = Monitor::factory()->for($owner)->create([
+        'name' => 'TLS Checked Service',
+        'url' => 'https://tls.example.test/health',
+        'last_checked_at' => $now->subMinute(),
+        'last_status_code' => 200,
+        'last_latency_ms' => 115,
+        'tls_expires_at' => $now->addDays(45),
+        'tls_last_checked_at' => $now->subMinute(),
+    ]);
+
+    foreach ([[180, 100], [120, 140], [60, null], [0, 120]] as [$offset, $latency]) {
+        $httpsMonitor->checkResults()->create([
+            'checked_at' => $now->subSeconds($offset),
+            'status' => $latency === null ? CheckResultStatus::FAILURE : CheckResultStatus::SUCCESS,
+            'status_code' => $latency === null ? 503 : 200,
+            'latency_ms' => $latency,
+        ]);
+    }
+
+    $html = $this->actingAs($owner)->get(route('monitors.show', $httpsMonitor))
+        ->assertOk()
+        ->assertSee('<caption class="sr-only">Check history</caption>', false)
+        ->assertSee('Valid')
+        ->assertSee('Jan 12, 2027 12:00:00 UTC')
+        ->assertSee('HTTP 200')
+        ->assertSee('115 ms')
+        ->getContent();
+
+    // Only one contiguous segment (100 -> 140) should render; the missing check at offset 60 breaks the path before 120 ms.
+    $chart = LatencyChart::from(
+        $httpsMonitor->checkResults()->orderByDesc('checked_at')->orderByDesc('id')->get(['id', 'checked_at', 'latency_ms'])
+    );
+    expect($chart['missingCount'])->toBe(1)
+        ->and($chart['segments'])->toHaveCount(1)
+        ->and($html)->toContain('1 check missing latency');
+
+    $httpMonitor = Monitor::factory()->for($owner)->create([
+        'name' => 'Plain HTTP Service',
+        'url' => 'http://plain.example.test/health',
+    ]);
+    $this->actingAs($owner)->get(route('monitors.show', $httpMonitor))
+        ->assertOk()
+        ->assertSee('Not applicable (HTTP)');
+
+    $unverifiedHttps = Monitor::factory()->for($owner)->create([
+        'name' => 'Unverified HTTPS Service',
+        'url' => 'https://unverified.example.test/health',
+    ]);
+    $this->actingAs($owner)->get(route('monitors.show', $unverifiedHttps))
+        ->assertOk()
+        ->assertSee('Not verified yet');
 });

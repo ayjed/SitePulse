@@ -8,6 +8,7 @@ use App\Support\SafeHttp\Contracts\DnsResolverInterface;
 use App\Support\SafeHttp\Contracts\HttpTransportInterface;
 use App\Support\SafeHttp\TransportRequest;
 use App\Support\SafeHttp\TransportResponse;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -185,7 +186,7 @@ test('owner can create, list, view, edit, pause, resume, and delete monitors wit
     $this->actingAs($owner)->get(route('monitors.index'))
         ->assertOk()
         ->assertSee('https://api.example.test/healthz')
-        ->assertSee('Unknown');
+        ->assertSee('Not checked');
 
     // Edit page + update configuration
     $this->actingAs($owner)->get(route('monitors.edit', $monitor))
@@ -579,4 +580,239 @@ test('pause and resume enforce scheduling eligibility, preserve telemetry cleanl
 
     expect($counters->dnsCalls)->toBe(0);
     expect($counters->httpCalls)->toBe(0);
+});
+
+test('monitors index renders neutral accessible status badges for all six lifecycle states without changing persisted enum values', function (
+    MonitorStatus $status,
+    string $expectedLabel,
+) {
+    $owner = User::factory()->owner()->create();
+    $monitor = Monitor::factory()->for($owner)->create([
+        'name' => 'Badge State '.$status->value,
+        'status' => $status,
+        'is_active' => $status !== MonitorStatus::PAUSED,
+    ]);
+
+    $response = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee($monitor->name)
+        ->assertSee($expectedLabel)
+        ->assertSee('data-status-badge="'.$status->value.'"', false)
+        ->assertSee('sp-status-badge', false);
+
+    expect($monitor->fresh()->status)->toBe($status);
+})->with([
+    'not checked' => [MonitorStatus::UNKNOWN, 'Not checked'],
+    'operational' => [MonitorStatus::OPERATIONAL, 'Operational'],
+    'degraded' => [MonitorStatus::PENDING_DOWN, 'Degraded'],
+    'down' => [MonitorStatus::DOWN, 'Down'],
+    'down recovering' => [MonitorStatus::PENDING_RECOVERY, 'Down · recovering'],
+    'paused' => [MonitorStatus::PAUSED, 'Paused'],
+]);
+
+test('monitors index renders cursor pagination, inline delete confirmation, and safe unavailable fallback', function () {
+    $owner = User::factory()->owner()->create();
+    $outsider = User::factory()->create();
+
+    $monitors = collect(range(1, 22))->map(fn (int $index) => Monitor::factory()->for($owner)->create([
+        'name' => sprintf('Managed Service %02d', $index),
+        'url' => sprintf('https://service-%02d.example.test/health', $index),
+    ]));
+    Monitor::factory()->for($outsider)->create([
+        'name' => 'Foreign Service Secret',
+        'url' => 'https://foreign-service.example.test/health',
+    ]);
+
+    $pageOne = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('Managed Service 01')
+        ->assertSee('Managed Service 20')
+        ->assertDontSee('Managed Service 21')
+        ->assertDontSee('Foreign Service Secret')
+        ->assertSee('aria-label="Delete Managed Service 01"', false)
+        ->assertSee('Delete this monitor?')
+        ->assertSee('Confirm delete')
+        ->assertSee('Next page');
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $pageOne->getContent(), $match))->toBe(1);
+    $nextUrl = html_entity_decode($match[1], ENT_QUOTES, 'UTF-8');
+
+    $this->actingAs($owner)->get($nextUrl)
+        ->assertOk()
+        ->assertSee('Managed Service 21')
+        ->assertSee('Managed Service 22')
+        ->assertDontSee('Managed Service 20')
+        ->assertSee('Previous page');
+
+    // Malformed cursor gracefully falls back to page one without exceptions
+    $this->actingAs($owner)->get(route('monitors.index', ['cursor' => 'not-a-valid-cursor']))
+        ->assertOk()
+        ->assertSee('Managed Service 01');
+
+    // Transient database failure renders accessible alert instead of crashing
+    $failOnce = true;
+    DB::connection()->beforeExecuting(function (string $sql) use (&$failOnce): void {
+        if ($failOnce && preg_match('/\bfrom\s+[`"]?monitors\b/i', $sql)) {
+            $failOnce = false;
+
+            throw new QueryException('test', $sql, [], new RuntimeException('private driver failure details'));
+        }
+    });
+
+    $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('Configured monitors are temporarily unavailable.')
+        ->assertDontSee('private driver failure details');
+
+    // Inline deletion removes monitor cleanly
+    $target = $monitors->first();
+    $this->actingAs($owner)
+        ->from(route('monitors.index'))
+        ->delete(route('monitors.destroy', $target))
+        ->assertRedirect(route('monitors.index'))
+        ->assertSessionHas('status', 'Monitor deleted.');
+
+    expect($target->fresh())->toBeNull();
+});
+
+test('validation failure retains safe user inputs and associates inline error descriptions on create and edit forms', function () {
+    $owner = User::factory()->owner()->create();
+
+    $createFail = $this->actingAs($owner)
+        ->from(route('monitors.create'))
+        ->followingRedirects()
+        ->post(route('monitors.store'), [
+            'name' => 'Custom Portal Endpoint',
+            'url' => 'http://127.0.0.1:8080/health',
+            'check_interval_minutes' => 15,
+            'timeout_seconds' => 12,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 199,
+            'is_active' => '0',
+        ]);
+
+    $createFail->assertOk()
+        ->assertSee('Please correct the highlighted configuration errors:')
+        ->assertSee('value="Custom Portal Endpoint"', false)
+        ->assertSee('value="http://127.0.0.1:8080/health"', false)
+        ->assertSee('value="12"', false)
+        ->assertSee('value="199"', false)
+        ->assertSee('aria-invalid="true"', false)
+        ->assertSee('id="url-error"', false)
+        ->assertSee('id="max-status-error"', false);
+
+    $monitor = Monitor::factory()->for($owner)->create(['name' => 'Edit Baseline']);
+
+    $editFail = $this->actingAs($owner)
+        ->from(route('monitors.edit', $monitor))
+        ->followingRedirects()
+        ->put(route('monitors.update', $monitor), [
+            'name' => 'Attempted Updated Name',
+            'url' => 'http://10.0.0.5/internal',
+            'check_interval_minutes' => 30,
+            'timeout_seconds' => 9,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 299,
+            'is_active' => '1',
+        ]);
+
+    $editFail->assertOk()
+        ->assertSee('value="Attempted Updated Name"', false)
+        ->assertSee('value="http://10.0.0.5/internal"', false)
+        ->assertSee('id="url-error"', false);
+
+    expect($monitor->fresh()->name)->toBe('Edit Baseline');
+});
+
+test('monitors index renders mobile cards and desktop table with unique dom ids and deterministic duplicate-name pagination', function () {
+    $owner = User::factory()->owner()->create();
+    $outsider = User::factory()->create();
+
+    foreach (range(1, 22) as $index) {
+        Monitor::factory()->for($owner)->create([
+            'name' => 'Duplicate Service',
+            'url' => sprintf('https://dup-%02d.example.test/health', $index),
+            'check_interval_minutes' => 10,
+            'timeout_seconds' => 8,
+            'expected_status_code_min' => 200,
+            'expected_status_code_max' => 204,
+        ]);
+    }
+    Monitor::factory()->for($outsider)->create([
+        'name' => 'Duplicate Service',
+        'url' => 'https://foreign-dup.example.test/health',
+    ]);
+
+    $pageOne = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('https://dup-01.example.test/health')
+        ->assertSee('https://dup-20.example.test/health')
+        ->assertDontSee('https://dup-21.example.test/health')
+        ->assertDontSee('https://foreign-dup.example.test/health')
+        ->assertSee('10m / 8s · Codes 200–204');
+
+    $html = $pageOne->getContent();
+    $document = new DOMDocument;
+    $document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+    $xpath = new DOMXPath($document);
+    $ids = [];
+    foreach ($xpath->query('//*[@id]') as $node) {
+        $ids[] = $node->getAttribute('id');
+    }
+    expect(count($ids))->toBe(count(array_unique($ids)));
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $html, $nextMatch))->toBe(1);
+    $nextUrl = html_entity_decode($nextMatch[1], ENT_QUOTES, 'UTF-8');
+
+    $pageTwo = $this->actingAs($owner)->get($nextUrl)
+        ->assertOk()
+        ->assertSee('https://dup-21.example.test/health')
+        ->assertSee('https://dup-22.example.test/health')
+        ->assertDontSee('https://dup-20.example.test/health');
+
+    expect(preg_match('/href="([^"]*cursor=[^"]+)"/', $pageTwo->getContent(), $prevMatch))->toBe(1);
+    $prevUrl = html_entity_decode($prevMatch[1], ENT_QUOTES, 'UTF-8');
+
+    $this->actingAs($owner)->get($prevUrl)
+        ->assertOk()
+        ->assertSee('https://dup-01.example.test/health')
+        ->assertSee('https://dup-20.example.test/health')
+        ->assertDontSee('https://dup-21.example.test/health');
+});
+
+test('monitor row actions use opaque semantic hover tokens and bordered forced-colors delete buttons while preserving delete guards', function () {
+    $owner = User::factory()->owner()->create();
+    $paused = Monitor::factory()->paused()->for($owner)->create(['name' => 'Paused Worker']);
+    $active = Monitor::factory()->operational()->for($owner)->create(['name' => 'Active Worker']);
+
+    $pausedComponentHtml = Blade::render('<x-monitor-actions :monitor="$monitor" />', ['monitor' => $paused]);
+    $activeComponentHtml = Blade::render('<x-monitor-actions :monitor="$monitor" />', ['monitor' => $active]);
+    expect($pausedComponentHtml)->not->toContain('hover:opacity-90');
+    expect($activeComponentHtml)->not->toContain('hover:opacity-90');
+
+    $indexHtml = $this->actingAs($owner)->get(route('monitors.index'))
+        ->assertOk()
+        ->assertSee('aria-label="Resume Paused Worker"', false)
+        ->assertSee('aria-label="Pause Active Worker"', false)
+        ->assertSee('--sp-status-success-hover', false)
+        ->assertSee('--sp-status-success-active', false)
+        ->assertSee('--sp-status-warning-hover', false)
+        ->assertSee('--sp-action-danger-border', false)
+        ->assertSee('forced-colors:border-[ButtonText]', false)
+        ->assertSee('deletionPending', false)
+        ->getContent();
+
+    expect($indexHtml)->toContain('name="_method" value="DELETE"');
+
+    $detailHtml = $this->actingAs($owner)->get(route('monitors.show', $paused))
+        ->assertOk()
+        ->assertSee('Permanently delete monitor')
+        ->assertSee('Cancel deletion')
+        ->assertSee('--sp-action-danger-border', false)
+        ->assertSee('forced-colors:border-[ButtonText]', false)
+        ->assertSee('deletionPending', false)
+        ->getContent();
+
+    expect($detailHtml)->toContain('name="_method" value="DELETE"');
+    expect(Monitor::query()->whereKey([$paused->id, $active->id])->count())->toBe(2);
 });

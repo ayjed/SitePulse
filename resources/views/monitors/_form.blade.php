@@ -16,46 +16,54 @@
     $activeValue = old('is_active') !== null
         ? in_array(old('is_active'), ['1', 1, true, 'true', 'on'], true)
         : $activeDefault;
+
+    $inputBaseClass = 'min-h-[48px] w-full rounded-[var(--sp-radius-control)] border bg-[var(--sp-bg-surface)] px-3.5 py-2.5 text-base text-[var(--sp-text-primary)] placeholder:text-[var(--sp-text-placeholder)] dark:bg-[var(--sp-bg-canvas)]';
+    $borderFor = static fn (string $field): string => $errors->has($field)
+        ? 'border-[var(--sp-status-error-border)]'
+        : 'border-[var(--sp-border-strong)]';
 @endphp
 
 @if ($errors->any())
-    <div id="monitor-form-errors" tabindex="-1" data-focus-error role="alert" aria-live="assertive" class="mb-6 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
+    <x-feedback-banner id="monitor-form-errors" tabindex="-1" data-focus-error variant="error" role="alert" aria-live="assertive" class="mb-6">
         <p class="font-semibold">Please correct the highlighted configuration errors:</p>
-        <ul class="mt-2 list-disc pl-5">
+        <ul class="mt-2 list-disc space-y-1 pl-5">
             @foreach ($errors->all() as $error)
                 <li>{{ $error }}</li>
             @endforeach
         </ul>
-    </div>
+    </x-feedback-banner>
 @endif
 
 <div class="space-y-5">
-    <div class="flex flex-col gap-1.5">
-        <label for="name" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-            Monitor Name <span aria-hidden="true">*</span>
-        </label>
+    <x-form-field
+        for="name"
+        label="Monitor Name"
+        :required="true"
+        error-key="name"
+        error-id="name-error"
+    >
         <input
             id="name"
             name="name"
             type="text"
             maxlength="120"
             value="{{ $nameValue }}"
+            placeholder="e.g. Customer Portal"
             required
             @if ($errors->has('name')) aria-invalid="true" aria-describedby="name-error" @endif
-            class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+            class="{{ $inputBaseClass }} {{ $borderFor('name') }}"
         >
-        @error('name')
-            <p id="name-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-        @enderror
-    </div>
+    </x-form-field>
 
-    <div class="flex flex-col gap-1.5">
-        <label for="url" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-            Target URL <span aria-hidden="true">*</span>
-        </label>
-        <p id="url-hint" class="text-xs text-stone-600 dark:text-stone-400">
-            Must be lowercase http:// or https:// without credentials on ports 80, 443, 8080, or 8443. Private/internal destinations are blocked.
-        </p>
+    <x-form-field
+        for="url"
+        label="Target URL"
+        :required="true"
+        hint="Must be lowercase http:// or https:// without credentials on ports 80, 443, 8080, or 8443. Private/internal destinations are blocked."
+        hint-id="url-hint"
+        error-key="url"
+        error-id="url-error"
+    >
         <input
             id="url"
             name="url"
@@ -67,24 +75,24 @@
             required
             @if ($errors->has('url')) aria-invalid="true" @endif
             aria-describedby="url-hint{{ $errors->has('url') ? ' url-error' : '' }}"
-            class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+            class="{{ $inputBaseClass }} {{ $borderFor('url') }} font-mono text-sm sm:text-base"
         >
-        @error('url')
-            <p id="url-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-        @enderror
-    </div>
+    </x-form-field>
 
     <div class="grid gap-5 sm:grid-cols-2">
-        <div class="flex flex-col gap-1.5">
-            <label for="check_interval_minutes" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                Check Interval (minutes) <span aria-hidden="true">*</span>
-            </label>
+        <x-form-field
+            for="check_interval_minutes"
+            label="Check Interval (minutes)"
+            :required="true"
+            error-key="check_interval_minutes"
+            error-id="interval-error"
+        >
             <select
                 id="check_interval_minutes"
                 name="check_interval_minutes"
                 required
                 @if ($errors->has('check_interval_minutes')) aria-invalid="true" aria-describedby="interval-error" @endif
-                class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                class="{{ $inputBaseClass }} {{ $borderFor('check_interval_minutes') }}"
             >
                 @foreach ($allowedIntervals as $minutes)
                     <option value="{{ $minutes }}" @selected($intervalValue === (string) $minutes)>
@@ -92,15 +100,15 @@
                     </option>
                 @endforeach
             </select>
-            @error('check_interval_minutes')
-                <p id="interval-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-            @enderror
-        </div>
+        </x-form-field>
 
-        <div class="flex flex-col gap-1.5">
-            <label for="timeout_seconds" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                Timeout (seconds, 2–15) <span aria-hidden="true">*</span>
-            </label>
+        <x-form-field
+            for="timeout_seconds"
+            label="Timeout (seconds, 2–15)"
+            :required="true"
+            error-key="timeout_seconds"
+            error-id="timeout-error"
+        >
             <input
                 id="timeout_seconds"
                 name="timeout_seconds"
@@ -110,19 +118,19 @@
                 value="{{ $timeoutValue }}"
                 required
                 @if ($errors->has('timeout_seconds')) aria-invalid="true" aria-describedby="timeout-error" @endif
-                class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                class="{{ $inputBaseClass }} {{ $borderFor('timeout_seconds') }} font-mono"
             >
-            @error('timeout_seconds')
-                <p id="timeout-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-            @enderror
-        </div>
+        </x-form-field>
     </div>
 
     <div class="grid gap-5 sm:grid-cols-2">
-        <div class="flex flex-col gap-1.5">
-            <label for="expected_status_code_min" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                Expected Status Code Min <span aria-hidden="true">*</span>
-            </label>
+        <x-form-field
+            for="expected_status_code_min"
+            label="Expected Status Code Min"
+            :required="true"
+            error-key="expected_status_code_min"
+            error-id="min-status-error"
+        >
             <input
                 id="expected_status_code_min"
                 name="expected_status_code_min"
@@ -132,17 +140,17 @@
                 value="{{ $minStatusValue }}"
                 required
                 @if ($errors->has('expected_status_code_min')) aria-invalid="true" aria-describedby="min-status-error" @endif
-                class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                class="{{ $inputBaseClass }} {{ $borderFor('expected_status_code_min') }} font-mono"
             >
-            @error('expected_status_code_min')
-                <p id="min-status-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-            @enderror
-        </div>
+        </x-form-field>
 
-        <div class="flex flex-col gap-1.5">
-            <label for="expected_status_code_max" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                Expected Status Code Max <span aria-hidden="true">*</span>
-            </label>
+        <x-form-field
+            for="expected_status_code_max"
+            label="Expected Status Code Max"
+            :required="true"
+            error-key="expected_status_code_max"
+            error-id="max-status-error"
+        >
             <input
                 id="expected_status_code_max"
                 name="expected_status_code_max"
@@ -152,15 +160,12 @@
                 value="{{ $maxStatusValue }}"
                 required
                 @if ($errors->has('expected_status_code_max')) aria-invalid="true" aria-describedby="max-status-error" @endif
-                class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                class="{{ $inputBaseClass }} {{ $borderFor('expected_status_code_max') }} font-mono"
             >
-            @error('expected_status_code_max')
-                <p id="max-status-error" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
-            @enderror
-        </div>
+        </x-form-field>
     </div>
 
-    <div class="flex items-start gap-3 pt-1">
+    <div class="flex min-h-[44px] items-start gap-3 pt-1">
         <input type="hidden" name="is_active" value="0">
         <input
             id="is_active"
@@ -168,13 +173,13 @@
             type="checkbox"
             value="1"
             @checked($activeValue)
-            class="mt-1 h-5 w-5 rounded border-stone-500 text-stone-900"
+            class="mt-0.5 h-5 w-5 shrink-0 rounded-[var(--sp-radius-sm)] border border-[var(--sp-border-strong)] accent-[var(--sp-brand-emerald-700)] dark:accent-[var(--sp-brand-emerald-400)]"
         >
-        <div class="text-sm">
-            <label for="is_active" class="font-medium text-stone-900 dark:text-stone-100">
+        <div class="text-sm leading-5">
+            <label for="is_active" class="font-medium text-[var(--sp-text-primary)]">
                 Monitor is active (eligible for future scheduled checks)
             </label>
-            <p class="text-xs text-stone-600 dark:text-stone-400">
+            <p class="mt-0.5 text-xs leading-4 text-[var(--sp-text-secondary)]">
                 Uncheck to save in a paused state without scheduling outbound probes.
             </p>
         </div>

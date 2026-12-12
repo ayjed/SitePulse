@@ -3,44 +3,46 @@
 @section('title', 'Owner Sign In | '.config('app.name', 'SitePulse'))
 
 @section('body')
-    <div class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-        <header class="mb-8">
-            <p class="text-sm font-semibold tracking-wide text-stone-600 uppercase dark:text-stone-400">
-                <a href="{{ url('/') }}" class="hover:underline">{{ config('app.name', 'SitePulse') }}</a>
+    <div class="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10 sm:px-6 sm:py-12">
+        <header class="mb-6">
+            <p>
+                <a href="{{ url('/') }}" class="inline-flex min-h-[44px] items-center rounded-[var(--sp-radius-control)] transition-opacity hover:opacity-90">
+                    <x-sitepulse-logo variant="horizontal" size="sm" :label="config('app.name', 'SitePulse')" />
+                </a>
             </p>
         </header>
 
-        <main class="rounded-lg border border-stone-200 bg-white p-6 shadow-xs sm:p-8 dark:border-stone-800 dark:bg-stone-900">
-            <h1 id="main-content" tabindex="-1" class="text-2xl font-semibold tracking-tight text-stone-950 dark:text-stone-50">
+        <main class="rounded-[var(--sp-radius-md)] border border-[var(--sp-border-subtle)] bg-[var(--sp-bg-surface)] p-6 shadow-[var(--sp-shadow-1)] sm:p-8">
+            <h1 id="main-content" tabindex="-1" class="text-2xl font-semibold leading-8 tracking-tight text-[var(--sp-text-primary)]">
                 Owner Sign In
             </h1>
-            <p class="mt-2 text-sm text-stone-600 dark:text-stone-400">
+            <p class="mt-2 text-sm leading-5 text-[var(--sp-text-secondary)]">
                 Sign in with your administrator credentials to manage SitePulse.
             </p>
 
             @if (session('status'))
-                <div role="status" aria-live="polite" class="mt-6 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+                <x-feedback-banner variant="success" role="status" aria-live="polite" class="mt-6 font-medium">
                     {{ session('status') }}
-                </div>
+                </x-feedback-banner>
             @endif
 
             @php
                 $authErrorMessage = $throttleMessage ?? ($errors->first('email') ?: $errors->first('password'));
+                $inputBorderClass = $authErrorMessage
+                    ? 'border-[var(--sp-status-error-border)]'
+                    : 'border-[var(--sp-border-strong)]';
             @endphp
 
             @if ($authErrorMessage)
-                <div id="login-error" tabindex="-1" data-focus-error role="alert" aria-live="assertive" class="mt-6 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200">
+                <x-feedback-banner id="login-error" tabindex="-1" data-focus-error variant="error" role="alert" aria-live="assertive" class="mt-6 font-medium">
                     {{ $authErrorMessage }}
-                </div>
+                </x-feedback-banner>
             @endif
 
             <form method="POST" action="{{ route('login.store') }}" aria-labelledby="main-content" class="mt-6 space-y-5">
                 @csrf
 
-                <div class="flex flex-col gap-1.5">
-                    <label for="email" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                        Email address <span aria-hidden="true">*</span>
-                    </label>
+                <x-form-field for="email" label="Email address" :required="true">
                     @php
                         $oldEmail = old('email');
                         $emailValue = is_string($oldEmail) ? $oldEmail : ($prefilledEmail ?? '');
@@ -60,17 +62,17 @@
                             aria-invalid="true"
                             aria-describedby="login-error"
                         @endif
-                        class="min-h-[48px] w-full rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                        class="min-h-[48px] w-full rounded-[var(--sp-radius-control)] border {{ $inputBorderClass }} bg-[var(--sp-bg-surface)] px-3.5 py-2.5 text-base text-[var(--sp-text-primary)] placeholder:text-[var(--sp-text-placeholder)] dark:bg-[var(--sp-bg-canvas)]"
                     >
-                </div>
+                </x-form-field>
 
-                <div class="flex flex-col gap-1.5">
-                    <label for="password" class="text-sm font-medium text-stone-900 dark:text-stone-100">
-                        Password <span aria-hidden="true">*</span>
-                    </label>
-                    <p id="password-hint" class="text-xs text-stone-600 dark:text-stone-400">
-                        Enter the owner password created via CLI setup.
-                    </p>
+                <x-form-field
+                    for="password"
+                    label="Password"
+                    :required="true"
+                    hint="Enter the owner password created via CLI setup."
+                    hint-id="password-hint"
+                >
                     <div class="flex flex-wrap gap-2">
                         <input
                             id="password"
@@ -83,31 +85,30 @@
                                 aria-invalid="true"
                             @endif
                             aria-describedby="password-hint{{ $authErrorMessage ? ' login-error' : '' }}"
-                            class="min-h-[48px] min-w-0 flex-1 rounded-md border border-stone-500 bg-white px-3.5 py-2.5 text-base text-stone-950 dark:border-stone-500 dark:bg-stone-950 dark:text-stone-50"
+                            class="min-h-[48px] min-w-0 flex-1 rounded-[var(--sp-radius-control)] border {{ $inputBorderClass }} bg-[var(--sp-bg-surface)] px-3.5 py-2.5 text-base text-[var(--sp-text-primary)] placeholder:text-[var(--sp-text-placeholder)] dark:bg-[var(--sp-bg-canvas)]"
                         >
                         <button
                             type="button"
                             data-password-toggle="password"
-                            aria-pressed="false"
                             aria-controls="password"
                             aria-label="Show password"
-                            class="min-h-[48px] min-w-[64px] rounded-md border border-stone-400 bg-stone-100 px-3 text-sm font-medium text-stone-900 hover:bg-stone-200 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
+                            class="min-h-[48px] min-w-[64px] rounded-[var(--sp-radius-control)] border border-[var(--sp-border-strong)] bg-[var(--sp-bg-subtle)] px-3 text-sm font-medium text-[var(--sp-action-secondary-text)] transition-colors hover:bg-[var(--sp-bg-hover)]"
                         >
                             Show
                         </button>
                     </div>
-                </div>
+                </x-form-field>
 
                 <button
                     type="submit"
-                    class="min-h-[48px] w-full rounded-md bg-stone-900 px-4 py-2.5 text-base font-medium text-white hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+                    class="min-h-[48px] w-full rounded-[var(--sp-radius-control)] border border-[var(--sp-action-primary-border)] bg-[var(--sp-action-primary-bg)] px-4 py-2.5 text-base font-medium text-[var(--sp-action-primary-text)] transition-colors hover:bg-[var(--sp-action-primary-hover)] active:bg-[var(--sp-action-primary-active)]"
                 >
                     Sign In
                 </button>
             </form>
         </main>
 
-        <footer class="mt-6 text-xs text-stone-600 dark:text-stone-400">
+        <footer class="mt-6 text-xs leading-4 text-[var(--sp-text-secondary)]">
             <p>Single-owner instance. Access is restricted to the site administrator.</p>
         </footer>
     </div>

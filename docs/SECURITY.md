@@ -120,6 +120,9 @@ Redirects are traversed step-by-step up to max 3 hops, re-executing full canonic
 - Login rate-limiting enforced via Laravel's `RateLimiter`: max 5 attempts per minute per IP.
 - Session cookies configured with `HttpOnly`, `SameSite=Lax` (or `Strict`), and `Secure` (when HTTPS is present).
 - CSRF token validation on all state-changing routes (POST/PUT/DELETE).
+- Owner mutations, logout and Livewire updates require a token rendered with the current login. Laravel's trusted-origin shortcut and the cookie-derived CSRF header do not establish page identity for those routes. A resumed owner view stays concealed while validation fails. [Session ADR](decisions/ADR-0007-owner-idle-session-extension.md)
+- The owner idle deadline is stored and enforced server-side. Renewal requires an authenticated owner, a matching page CSRF token and an unexpired session. Status checks do not write the session or set cookies. Web workers serialize session reads, writes and logout using local OS locks. [ADR-0007](decisions/ADR-0007-owner-idle-session-extension.md)
+- Deploy one application host with database or local file sessions and a shared private local lock directory across web workers. Protect session data in backups, require fresh sign-in after restore, and rebuild cached session settings after changes. [Operator procedures](DEPLOYMENT.md)
 - Minimal error exposure (sanitized user-facing errors; detailed internal error logs).
 
 ### 4.1 Alert recipient and provider data

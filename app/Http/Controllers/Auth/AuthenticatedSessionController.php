@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\OwnerSessionTiming;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -89,6 +90,8 @@ class AuthenticatedSessionController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        OwnerSessionTiming::renew($request->session());
+        $request->session()->flash('owner_session_started', true);
 
         return redirect()->intended(route('dashboard'));
     }
@@ -103,7 +106,10 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', 'You have been signed out.');
+        return redirect()->route('login')->with([
+            'status' => 'You have been signed out.',
+            'owner_session_ended' => true,
+        ]);
     }
 
     private function throttleKey(Request $request): string

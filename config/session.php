@@ -13,8 +13,8 @@ return [
     | incoming requests. Laravel supports a variety of storage options to
     | persist session data. Database storage is a great default choice.
     |
-    | Supported: "file", "cookie", "database", "memcached",
-    |            "redis", "dynamodb", "array"
+    | SitePulse supports "file" and "database" with local session locking.
+    | The "array" driver is reserved for isolated in-process tests.
     |
     */
 
@@ -32,7 +32,18 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => (static function (): int {
+        $raw = env('SESSION_LIFETIME', 120);
+        $minutes = is_int($raw) || is_string($raw)
+            ? filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => intdiv(PHP_INT_MAX, 60000)]])
+            : false;
+
+        if ($minutes === false) {
+            throw new InvalidArgumentException('SESSION_LIFETIME must be a positive whole number of minutes.');
+        }
+
+        return $minutes;
+    })(),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

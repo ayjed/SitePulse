@@ -1,6 +1,6 @@
-# System Architecture (Proposed)
+# System Architecture
 
-**Status:** PROPOSED (Phase 00 Final Technical Corrections)  
+**Status:** APPROVED (Phase 00 architecture baseline; subsequent accepted decisions remain authoritative)
 **Date:** 2026-11-23  
 
 ---

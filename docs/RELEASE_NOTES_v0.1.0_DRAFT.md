@@ -1,14 +1,14 @@
 # SitePulse v0.1.0 release notes draft
 
-**Status** Proposed first release. Maintainer approval, accessibility gate closure and final candidate verification remain required.
+**Status** Proposed first release. `P05-05` accessibility gate approved on `2026-12-13` under documented M9 scope & accepted evidence limitations; `P05-06` release candidate audit, maintainer `P05-06`/`P05-07` approvals, and final tag verification remain required.
 
 SitePulse is a self-hosted, single-owner dashboard for tracking HTTP and HTTPS availability, latency, incidents and certificate expiry, with optional cron scheduling and authenticated SMTP alerts.
 
 - CLI owner provisioning and authenticated monitor management.
 - Bounded availability and latency history, incident tracking and durable alert events.
 - Destination-validated HTTP probes, verified HTTPS origin certificate attribution and authenticated SMTP transport.
-- Responsive dashboards with latency summaries and equivalent data tables. Accessibility evidence and its manual gate are tracked in Phase 05.
-- An owner idle-session warning with keyboard-operable renewal that preserves in-progress edits. Pinned-candidate human and assistive-technology verification is pending.
+- Responsive dashboards with latency summaries and equivalent data tables (`P05-05` accessibility gate approved under documented Edge + Windows Narrator + Chromium Playwright M9 scope and accepted evidence limitations; see [P05_05_ACCESSIBILITY_EVIDENCE.md](audits/P05_05_ACCESSIBILITY_EVIDENCE.md)).
+- An owner idle-session warning with keyboard-operable renewal that preserves in-progress edits (`M8`/`M9` verified under the documented assessment scope and accepted BFCache/transcript limitations).
 
 Install from the eventual approved artifact. Verified environments cover PHP 8.3/8.4, SQLite WAL and MySQL 8.0. Commercial hosting and MariaDB remain unverified. Scheduled checks, alerts, scheduled dispatch and pruning start disabled. Preserve the app key and verify backups. [Installation](../README.md) · [Deployment](DEPLOYMENT.md)
 

@@ -10,11 +10,11 @@ Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracki
 ![SQLite WAL & MySQL 8.0](https://img.shields.io/badge/Database-SQLite%20WAL%20%7C%20MySQL%208.0-0f172a.svg)
 
 > [!NOTE]
-> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory Phase 05 WCAG 2.1 AA accessibility release gate remains **OPEN** ([Phase 05 release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)).
+> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`5/7` tasks approved; no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate was approved by the maintainer on `2026-12-13` under the documented M9 Edge/Narrator/Chromium scope and accepted evidence limitations ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [Phase 05 tracker](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)); `P05-06` (release candidate audit) and `P05-07` (`v0.1.0` publication) remain open.
 
 ![SitePulse desktop dashboard showing synthetic monitor fixture statuses and response times](docs/images/dashboard-desktop.png)
 
-*Desktop owner dashboard rendered with synthetic test-fixture data (`*.acme.example.test`) in an isolated test environment.*
+*Desktop owner dashboard rendered `2026-11-28` with synthetic test-fixture data (`*.acme.example.test`) on the pre-redesign UI baseline (`1818532`, prior to PR #24's visual theme update; screenshot refresh tracked prior to `v0.1.0`).*
 
 ---
 
@@ -88,14 +88,14 @@ If you see a stale configuration cache notice, inspect your active environment a
 |---|---|---|
 | **Ubuntu Linux + PHP `8.3` / `8.4` + SQLite (WAL)** | **CI-verified** | Default storage profile with `5000 ms` busy timeout (`ci.yml` + deployment rehearsal). |
 | **Ubuntu Linux + PHP `8.3` + MySQL `8.0`** | **CI-verified** | Verified across migrations, claim locks, and full test suite (`ci.yml`, `MySQL 8.0.46`). |
-| **Chromium Desktop & Mobile UI** | **Automated CI** | Playwright + `@axe-core/playwright` regression checks pass; manual & assistive-technology `FR-7` gate remains open (`P05-05`). |
+| **Chromium, Edge & Narrator UI** | **Gate Approved (M9 Scope)** | Playwright + `@axe-core/playwright` (`38/38`) and maintainer `M1`–`M8` (`445/445`) / `M9-S1`–`M9-S3` checks approved `2026-12-13` under documented scope and accepted limitations (Firefox/NVDA optional; not independent WCAG certification — see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)). |
 | **MariaDB & Commercial Shared Hosting** | **Not verified** | Untested; compatible hosts must permit outbound HTTPS (`curl`), one-minute cron execution, and authenticated SMTP. |
 
 See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server extension and hosting requirements.
 
 ## Additional Screenshots
 
-All screenshots below show genuine headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`), **not** live monitored websites:
+All screenshots below show genuine `2026-11-28` headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`) on the pre-PR-#24 `1818532` baseline (**not** live monitored websites; post-PR-#24 visual screenshot refresh tracked before `v0.1.0`):
 
 ### Monitor Detail, Observed Uptime & Latency Trend
 ![Synthetic fixture monitor detail view showing observed-check uptime cards, latency chart, and recent check history](docs/images/monitor-detail-uptime-latency.png)
@@ -130,7 +130,7 @@ Review the full operator runbook and hosting constraints before any deployment o
 
 - **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
 - **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
-- **Known pre-release boundaries:** Full manual and assistive-technology WCAG 2.1 AA verification ([Phase 05 accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)) remains **OPEN**, MariaDB and commercial shared hosting are unverified, and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+- **Known pre-release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)), `P05-06`/`P05-07` remain pending before `v0.1.0`, MariaDB and commercial shared hosting are unverified, and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
 
 ## Contributing & Governance
 

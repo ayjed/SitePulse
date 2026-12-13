@@ -12,9 +12,9 @@ Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracki
 > [!NOTE]
 > **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`5/7` tasks approved; no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate was approved by the maintainer on `2026-12-13` under the documented M9 Edge/Narrator/Chromium scope and accepted evidence limitations ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [Phase 05 tracker](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)); `P05-06` (release candidate audit) and `P05-07` (`v0.1.0` publication) remain open.
 
-![SitePulse desktop dashboard showing synthetic monitor fixture statuses and response times](docs/images/dashboard-desktop.png)
+![SitePulse desktop dashboard showing synthetic monitor summary cards, statuses, and latencies](docs/images/dashboard-desktop.png)
 
-*Desktop owner dashboard rendered `2026-11-28` with synthetic test-fixture data (`*.acme.example.test`) on the pre-redesign UI baseline (`1818532`, prior to PR #24's visual theme update; screenshot refresh tracked prior to `v0.1.0`).*
+*Desktop owner dashboard rendered with synthetic test-fixture data (`*.acme.example.test`, `Demo Owner`) in an isolated environment.*
 
 ---
 
@@ -28,7 +28,7 @@ Running uptime checks for your own sites and APIs should not require complex tel
 - **Configurable HTTP/HTTPS monitoring:** Supports `1`, `5`, `10`, `15`, `30`, and `60`-minute intervals, `2–15`-second timeouts, custom expected HTTP status ranges (default `200–299`), pause/resume toggles, and persistent monitor states (`Operational`, `Degraded`, `Down`, `Down · recovering`, `Paused`, `Not checked`).
 - **Observed-check uptime and latency history:** Calculates `24h`, `7d`, and `30d` observed-check uptime, renders an SVG latency trend chart paired with a collapsible HTML data table fallback, and retains `30` days of raw check rows by default (`SITEPULSE_HISTORY_RETENTION_DAYS=30`) alongside permanent incident history.
 - **Consecutive-failure incident lifecycle & outage alerts:** Suppresses single-probe flapping (`Operational` -> `Degraded` -> `Operational`), opens one active incident after two consecutive failures (`Down`), resolves on two consecutive successes, and queues outage/recovery emails when `SITEPULSE_ALERTS_ENABLED=true`.
-- **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`). Note: TLS expiration fields are tracked for alerting and are not currently displayed on the monitor detail UI page.
+- **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes, displays certificate status (`Valid`, `Expiring soon`, `Expired`), expiration timestamp, and verification timestamp on monitor detail pages, and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`).
 - **Responsive light & dark themes:** Server-rendered Blade + Livewire 4 + Tailwind CSS v4 adapting automatically to system light and dark preferences.
 
 ## Quick Start (Local Development)
@@ -95,18 +95,18 @@ See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server exte
 
 ## Additional Screenshots
 
-All screenshots below show genuine `2026-11-28` headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`) on the pre-PR-#24 `1818532` baseline (**not** live monitored websites; post-PR-#24 visual screenshot refresh tracked before `v0.1.0`):
+All screenshots below show genuine headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`) from the current SitePulse interface (**not** live monitored websites):
 
 ### Monitor Detail, Observed Uptime & Latency Trend
-![Synthetic fixture monitor detail view showing observed-check uptime cards, latency chart, and recent check history](docs/images/monitor-detail-uptime-latency.png)
+![Synthetic fixture Marketing Website detail view showing TLS certificate status, 95.83% observed-check uptime, latency chart, check history, and resolved incident](docs/images/monitor-detail-uptime-latency.png)
 
 ### Incident History & Failure Diagnostics
-![Synthetic fixture Webhook Relay monitor showing Down badge, open incident, and timeout check history](docs/images/monitor-incidents-checks.png)
+![Synthetic fixture Webhook Relay monitor showing Down badge, latency outage gaps, 504 timeout checks, and open and resolved incident history](docs/images/monitor-incidents-checks.png)
 
 ### Automatic Dark Theme & Mobile Card Layout
 ![Synthetic fixture desktop dashboard rendered in dark color scheme](docs/images/dashboard-dark.png)
 
-![Synthetic fixture mobile dashboard rendered in stacked card layout](docs/images/dashboard-mobile.png)
+![Synthetic fixture mobile dashboard rendered in stacked card layout at 390px](docs/images/dashboard-mobile.png)
 
 ## Architecture Summary
 

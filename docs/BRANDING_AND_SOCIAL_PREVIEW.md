@@ -1,14 +1,12 @@
 # SitePulse Branding & Social Preview Specification
 
-This document records the existing SitePulse UI visual tokens verified during **P05-04** alongside the proposed open-source branding and GitHub social preview specification for maintainer approval. No production UI templates, colors, or `public/favicon.ico` (`0` bytes placeholder) were altered in P05-04.
+This document tracks SitePulse's visual identity and GitHub social preview specification. The original **P05-04** baseline inspected the pre-redesign `stone-*` / plain-text UI and `0`-byte `favicon.ico` placeholder. In **PR #24** (`4786c5dea01e846f18c4c6eec8d4b7d2c505b6da` -> `637703b214cf8160b05e34bd068a0f715531e040`), SitePulse implemented the redesigned visual system (`<x-sitepulse-logo>` component, `public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, self-hosted `Inter` and `Roboto Mono` fonts via `@fontsource`, and `--sp-*` light/dark semantic CSS tokens).
 
-## 1. Existing Approved UI Visual Inventory
+## 1. Visual System Inventory (Historical P05-04 -> Current PR #24 Baseline)
 
-Inspected across `resources/css/app.css`, `resources/views/layouts/app.blade.php`, `resources/views/partials/owner-header.blade.php`, `resources/views/components/monitor-status-badge.blade.php`, `resources/views/components/monitor-latency-chart.blade.php`, and `app/Enums/MonitorStatus.php`:
-
-- **Wordmark & icon:** Header displays a plain text wordmark (`SitePulse`). `public/favicon.ico` is currently a `0`-byte placeholder file.
-- **Typography:** `Instrument Sans`, `ui-sans-serif`, `system-ui`, `sans-serif`.
-- **Theme surfaces:** Light mode (`stone-50` canvas, `white` panels, `stone-200` borders, `stone-900` primary text); automatic dark mode via OS color scheme (`stone-950` canvas, `stone-900` panels, `stone-800` borders, `stone-100` primary text).
+- **Wordmark & icons (updated in PR #24):** Replaced the P05-04 plain text wordmark and `0`-byte `favicon.ico` placeholder with the reusable `<x-sitepulse-logo>` pulse-waveform component, `public/favicon.svg`, non-empty `public/favicon.ico` (`3,767` bytes), and `public/apple-touch-icon.png` (`6,626` bytes).
+- **Typography (updated in PR #24):** Self-hosted `@fontsource/inter` and `@fontsource/roboto-mono` bundled locally in `public/build/assets/` (replacing the earlier `Instrument Sans` system stack).
+- **Theme surfaces (updated in PR #24):** Semantic `--sp-*` custom properties supporting OS `prefers-color-scheme` and Windows Contrast Themes (`forced-colors`), verified under `P05-05` (`M4`–`M8`, `40` A/AA criteria accepted under M9 scope).
 - **Semantic status palette:**
   - `Operational`: Emerald (`emerald-*`) with check glyph
   - `Degraded`: Amber (`amber-*`) with exclamation glyph
@@ -16,18 +14,14 @@ Inspected across `resources/css/app.css`, `resources/views/layouts/app.blade.php
   - `Down · recovering`: Sky (`sky-*`) with recovery glyph
   - `Paused`: Stone (`stone-*`) with pause glyph
   - `Not checked`: Slate (`slate-*`) with neutral glyph
-- **Chart & focus accents:** Latency sparkline uses `sky` (`dark:stroke-sky-300`); interactive focus rings use `#2563eb`.
+- **Chart & focus accents:** Latency sparkline (`sky`) with accessible data-table alternatives, plus visible interactive keyboard focus rings across light, dark, and `forced-colors` themes.
 
-## 2. Proposed Brand Identity (Maintainer Approval Pending)
+## 2. Open-Source Brand Identity (Implemented in Code; Publication Sign-Off Pending)
 
 - **Product Name:** SitePulse
 - **Tagline:** *Know when your websites go down.*
-- **Logo Mark Concept:** Minimal geometric pulse waveform (crisp 2 px stroke heartbeat inflection) paired with the `SitePulse` wordmark in `Instrument Sans` SemiBold, scalable cleanly to `16x16` (`favicon.ico`), `32x32` header badge, `180x180` Apple touch icon, and `512x512` SVG/PNG emblem.
-- **Aligned Brand Palette:**
-  - **Pulse Green (Primary):** `#10B981` (`emerald-500`) / `#059669` (`emerald-600`) — matches the existing `Operational` semantic token.
-  - **Midnight Slate (Primary Dark Surface):** `#0F172A` / `#1C1917` (`stone-900`) — pairs cleanly with existing `stone-950`/`stone-900` dark surfaces.
-  - **Canvas Off-White (Light Surface):** `#FAFAF9` (`stone-50`) with `#E7E5E4` (`stone-200`) hairlines.
-  - **Incident Alert Accent:** `#E11D48` (`rose-600`) and `#D97706` (`amber-600`) — consistent with `Down` and `Degraded` badges.
+- **Logo Mark & Palette:** Pulse-waveform `<x-sitepulse-logo>` emblem (`--sp-*` semantic tokens) paired with `Inter` UI typography and `Roboto Mono` telemetry readouts, aligned across favicons and documentation.
+- **Note on repository screenshots:** Existing `docs/images/*.png` files were captured `2026-11-28` on the pre-redesign `1818532` baseline; refreshing them to match the PR #24 redesign remains open prior to `v0.1.0` publication.
 
 ## 3. GitHub Social Preview Specification (`1280 x 640`)
 
@@ -45,5 +39,5 @@ Prepared as a Figma-ready design specification for export (`PNG`, under `1 MB`) 
 ## 4. Next Action Required
 
 Before publishing a tagged release (`P05-06` / `P05-07`):
-1. Confirm approval of the pulse waveform logo, color tokens, and tagline (`Know when your websites go down.`).
-2. Render and replace `public/favicon.ico` and header brand icon if desired (separate UI change), and upload the exported `1280 x 640` PNG to GitHub Repository **Settings -> Social preview**.
+1. Confirm final sign-off on the integrated `<x-sitepulse-logo>`, favicons, tagline (`Know when your websites go down.`), and optional `docs/images/*.png` screenshot refresh.
+2. Export and upload the `1280 x 640` PNG social preview under GitHub Repository **Settings -> Social preview** (and confirm optional repository homepage metadata).

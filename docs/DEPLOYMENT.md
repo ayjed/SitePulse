@@ -23,18 +23,19 @@
 Production deployments MUST exclude development/testing packages (`pestphp/pest`, `mockery`, `faker`, `pint`, `pail`):
 
 ```bash
-# On the build host / CI (Node.js required):
+# On the build host / CI (PHP/Composer + Node.js required so Tailwind @source scans Laravel pagination Blade views cleanly):
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 npm ci --no-fund
 npm run build
 
-# On the target host:
+# On the target runtime host (when deploying pre-built public/build/ from the build host/CI):
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 composer check-platform-reqs --no-dev --lock
 ```
 
-Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first.
+Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first. Note: `resources/css/app.css` includes `@source` paths for `vendor/laravel/framework/.../Pagination/resources/views/*.blade.php` and `storage/framework/views/*.php`; building assets without installed Composer `vendor/` omits pagination view utility scanning (`48,499` B vs `52,168` B CSS observed), while uncleared `storage/framework/views/*.php` expands CSS output (clear previously compiled `storage/framework/views/*.php` views before rebuilding in an active checkout).
 
-Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache after edits. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
+Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache and drain or reload PHP web workers if OPcache is active so running processes pick up the updated config. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
 
 ---
 
@@ -209,7 +210,7 @@ All automation defaults to disabled (`false`). Enable step by step only after ve
 3. `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true` (enables 1-minute scheduler dispatch)
 4. `SITEPULSE_PRUNE_CHECKS_ENABLED=true` (enables daily pruning beyond `SITEPULSE_HISTORY_RETENTION_DAYS=30`)
 
-Run `php artisan config:cache` after each `.env` change.
+Run `php artisan config:cache` and reload or drain active PHP web workers after each `.env` change so OPcache-resident workers observe the updated flags.
 
 ---
 

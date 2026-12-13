@@ -48,7 +48,7 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 ### 3.2 Composer, Frontend Build & Package Dependencies
 - **Composer Version:** Composer 2.7+ on the host (or deployment via pre-packaged release zip with pre-built `vendor/` directory).
 - **Dependency Baseline:**
-  - `laravel/framework`: `^13.0` (verified at `v13.44.1`)
+  - `laravel/framework`: `^13.0` (locked and verified at `v13.46.0`)
   - `pestphp/pest`: `^4.0` with `phpunit/phpunit: ^12.5` (verified at `v4.7.8` / `12.5.33`)
   - `livewire/livewire`: `^4.2` (verified at `v4.4.10`)
   - **PHP 8.3+ Compatibility Guard:** `composer.json` excludes `symfony/* >= 8.0` via `"conflict"` declarations (since Symfony 8.0+ requires PHP `>= 8.4.0`), keeping `composer.lock` on Laravel 13's supported **Symfony 7.4 LTS** branch. Using `config.platform.php` instead of `"conflict"` was evaluated and rejected because `config.platform.php` masks real host PHP `< 8.3` checks during `composer install` (verified empirically on PHP `8.2.12`). Real PHP `8.3` and `8.4` execution is scheduled in GitHub Actions CI.

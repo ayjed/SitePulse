@@ -1,6 +1,6 @@
 # Preliminary SitePulse release engineering audit
 
-**Status** Preliminary. P05-05 is IN PROGRESS, the accessibility gate is OPEN and formal P05-06 acceptance remains pending.
+**Status** Historical P05-05 baseline preserved below; P05-06 Release Candidate Engineering Audit executed `2026-12-13` on `main` `637703b214cf8160b05e34bd068a0f715531e040` (`audit/phase-05-release-candidate`, awaiting `@ayjed` approval)., the accessibility gate is OPEN and formal P05-06 acceptance remains pending.
 
 **Recommendation** GO for technical review and manual verification preparation. NO-GO for closing the gate, approving the candidate or publishing v0.1.0.
 
@@ -65,3 +65,65 @@ Exact-head CI is recorded on the draft PR. Results below preserve the preliminar
 5. Obtain explicit P05-06 candidate approval and separate P05-07 authorization before version tagging and publication.
 
 The maintainer or another reviewer can run the walkthrough, record real evidence and retests, finish presentation work, configure the approved conduct channel, and run the later verification checklist. Review the [session decision](../decisions/ADR-0007-owner-idle-session-extension.md) and run M8 on the pinned candidate before any gate decision.
+
+
+---
+
+## P05-06 Final Release Candidate Engineering Audit (`2026-12-13`)
+
+**Status:** Audit executed against `main` [`637703b214cf8160b05e34bd068a0f715531e040`](https://github.com/ayjed/SitePulse/commit/637703b214cf8160b05e34bd068a0f715531e040) on documentation-audit branch `audit/phase-05-release-candidate` — **`P05-06` remains IN REVIEW pending formal `@ayjed` approval** (do not self-approve, tag, or release `v0.1.0`).
+
+### 1. Baseline & Evidence Scope
+
+- **Merged baseline:** [PR #24](https://github.com/ayjed/SitePulse/pull/24) (`892a8ab55467e12ba8ad3a3b9c098a2ef5a99463`) merged into `main` at `637703b214cf8160b05e34bd068a0f715531e040` (`2026-12-12T23:16:07Z`), carrying approved application candidate `4786c5dea01e846f18c4c6eec8d4b7d2c505b6da` with post-merge CI run [49039133564](https://github.com/ayjed/SitePulse/actions/runs/49039133564) (`4/4` PASS: `Chromium / Browser and Accessibility`, `PHP 8.3 / SQLite`, `PHP 8.4 / SQLite`, `PHP 8.3 / MySQL 8.0 Compatibility`).
+  - *Mid-audit documentation merge on `origin/main` ([PR #26](https://github.com/ayjed/SitePulse/pull/26)):* During audit execution (`2026-12-13T20:58:57Z`), maintainer `@ayjed` merged `a4b65355095dc9f9e5bdeb31f999578f96077979` into `main` at [`e026edde5911551e7659f5815f393a609a08fad6`](https://github.com/ayjed/SitePulse/commit/e026edde5911551e7659f5815f393a609a08fad6) (CI [49163025931](https://github.com/ayjed/SitePulse/actions/runs/49163025931) `4/4` PASS), changing only `4` Phase 00 status lines across `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md`, and `docs/SECURITY.md`; application candidate `4786c5d`, tests, lockfiles, and built assets remained byte-for-byte identical to `637703b` (`0` conflicting files). `audit/phase-05-release-candidate` stays anchored on verified `637703b`.
+- **Evidence boundaries (executed vs. reused vs. unverified):**
+  - *Reused unchanged baselines:* `P05-05` human walkthroughs (`445/445` across `M1`–`M8`, plus `M9-S1`–`M9-S3` and maintainer scope Decisions #1–#4) approved `2026-12-13` on `4786c5d` (identical application tree in `637703b`); historical `P05-01`–`P05-04` and Phase 02 `30`-day storage benchmark (`68.92 MiB`).
+  - *Freshly executed on `637703b`:* Full disposable installation, `--no-dev` build/archive inspection, multi-worker `PHP 8.3.6` NTS loopback TLS proxy (`flock` lock contention, session-timing/legacy-session/page-token/SSRF), operational lifecycle & loopback SMTP checks, SQLite WAL `VACUUM INTO` backup/restore/rollback verification, live GitHub Actions `Deployment Rehearsal` run [49149760498](https://github.com/ayjed/SitePulse/actions/runs/49149760498), full PHP suite (`478`/`3,430`), full unfiltered Chromium Playwright suite (`38/38`), Pint, Composer/npm security audits, and static repository scans.
+  - *Unverified in WSL2 host:* Native local `nginx`, `php-cgi`, `mysql` CLI, `docker`, and `sqlite3` CLI are absent in WSL2 (`nginx+php-cgi` & `MySQL 8.0` covered via GitHub Actions `49149760498` & `49039133564`, though downloading `49149760498` uploaded log/artifact blobs is blocked locally by sandbox egress rules). MariaDB, commercial shared hosts, live external SMTP relays, and real OS 1-minute cron remain external target-host items.
+
+### 2. Installation, Production Build & Deployment Results
+
+- **Clean `composer run setup` (disposable `git archive`):** Created `APP_ENV`/SQLite cleanly with idempotent `APP_KEY`, `journal_mode=wal`, `busy_timeout=5000 ms`, `foreign_keys=1`, `0` initial users, all 4 operational opt-ins `false`, and clean owner onboarding (`sitepulse:create-owner --password-stdin`).
+- **Production `--no-dev` & assets:** `composer install --no-dev` installed `79` runtime packages (`laravel/framework v13.46.0`, `livewire/livewire v4.4.10`, `guzzlehttp/guzzle 8.6.4`, `guzzlehttp/psr7 3.6.1`, `nesbot/carbon 3.15.2`, `league/commonmark 2.10.9`) with zero `pestphp/pest` or `node_modules/`. Vite `v7.3.8` built `13` files in `public/build/` (`manifest.json`, `app-DwS99q-w.css` `52.17 kB`, `app-O4mCXg0L.js` `65.80 kB`, and `10` self-hosted `@fontsource/inter` & `@fontsource/roboto-mono` fonts), zero external font/CDN URLs.
+- **Dry-run release tarball (`git archive` + `--no-dev` `vendor/` + `public/build/` + root notices):** `8,267` archive members (`9,971,353` bytes `.tar.gz`, `sha256` prefix `829176c1cc00513b`), `0` sensitive/env/sqlite/lock/dev members.
+- **Configuration & permission checks (multi-worker loopback HTTPS):** `.env` mode `0o600`, `session-locks` mode `0o700`, cached `production` config (`debug=false`, `session_driver=database`, `session_lifetime=120`, `session_secure=true`, opt-ins `[false,false,false,false]`).
+
+### 3. Security & Dependency Audit
+
+- **Locked dependencies (`127` Composer packages = `79` prod + `48` dev; `171` npm lockfile entries):** Clean `composer audit` (`0` advisories) and `npm audit` (`0` vulnerabilities); `0` tracked secrets, `.env`, `.sqlite`, `.pem`/`.key`, or `.log` files in Git. License inventory consistent (`79` prod Composer packages across MIT/BSD-3-Clause/Apache-2.0/dual-GPL; `@fontsource/*` SIL OFL-1.1 notices present in `THIRD_PARTY_NOTICES.md`).
+- **Session locks, timing & CSRF (`PHP 8.3.6` NTS workers `[44829, 41437]`):**
+  - Exclusive OS `flock` on stripe `e4.lock` held in worker 1 returned generic HTTP `503` in worker 2 after `3.03s` without leaking file paths/secrets, and recovered `200` cleanly after lock release.
+  - Legacy session payload lacking `owner_idle_deadline` redirected `302 -> /login` for fresh reauthentication.
+  - Owner write with `X-XSRF-TOKEN` cookie token alone (omitting `page_token`) failed closed with HTTP `419`.
+  - Short cached `SESSION_LIFETIME=1` verified `warning_seconds=30`, non-extending passive `/session/status`, explicit `/session/extend`, immediate post-logout `extend` rejection, and restoration back to default `120m`.
+  - Live owner form SSRF probes rejected all `5` unsafe destinations (`127.0.0.1`, `169.254.169.254`, `[::1]`, `0127.0.0.1`, `ftp://`).
+
+### 4. Operational Reliability & Backup / Restore / Rollback
+
+- **Scheduling, lifecycle & TLS:** Never-checked monitor prioritized first (`pending_down`, previously-checked count `0`); paused monitor skipped (`0` checks); `CheckBatchPersister` `N=2`/`M=2` failure/recovery + `10`-day leaf TLS expiry queued `["down", "recovery", "tls_warning"]` with resolved `duration_seconds=120`; disabled `schedule:run` exited cleanly with skipped work; `sitepulse:prune-checks --days=30` deleted `1` aged record cleanly; bad SQLite path exited nonzero without exposing `/nonexistent/p0506/db.sqlite`.
+- **Loopback SMTP contracts:** Verified `smtps` (`sent=1`), mandatory `starttls` (`sent=1`), untrusted CA rejection (`failed=1, retry=true`), absent `STARTTLS` capability (`failed=1, retry=true`), `550` permanent refusal (`retry=false`), `451` transient deferral (`retry=true`), cached `MAIL_TIMEOUT=60` clamped to `5`, and conflicting `MAIL_URL`/`MAIL_SCHEME` fail-closed (`exit 255`).
+- **Backup, restore & rollback (disposable SQLite WAL):** `VACUUM INTO` completed cleanly (`integrity=ok`; restored `users=1, monitors=3, checks=5, incidents=1, notifications=3`); intentionally stale `config:cache` reproduced and cleared; **`3` restored `sessions` purged to `0` (`old_session_cookie_rejected_on_restore=true`)**; `0` session-lock files carried into restore; maintenance `503` -> idempotent `php artisan migrate --force` (`Nothing to migrate.`) -> preserved `APP_KEY` -> fresh owner dashboard sign-in succeeded.
+- **GitHub Actions `Deployment Rehearsal` on `637703b`:** Run [49149760498](https://github.com/ayjed/SitePulse/actions/runs/49149760498) succeeded (`Staging Rehearsal / PHP 8.4 / SQLite` & `Staging Recovery / PHP 8.3 / MySQL 8.0`).
+
+### 5. Findings & Release Documentation Reconciliation
+
+| ID | Severity | Finding & Disposition |
+| --- | --- | --- |
+| `P06-01` | Medium (Presentation) | Five synthetic PNGs in `docs/images/*.png` were captured `2026-11-28` on pre-redesign `1818532` and still show the earlier plain-text `Stone` UI rather than PR #24's `<x-sitepulse-logo>` / `--sp-*` redesign. **Mitigation:** Documented clearly in `README.md` and `BRANDING_AND_SOCIAL_PREVIEW.md`; refreshing PNG screenshots & exporting `1280x640` GitHub social preview remains open for maintainer sign-off before `v0.1.0`. |
+| `P06-02` | Medium (Docs — Fixed in Audit PR) | Several docs (`README.md`, `CHANGELOG.md`, `RELEASE_NOTES_v0.1.0_DRAFT.md`, `BRANDING_AND_SOCIAL_PREVIEW.md`, `ADR-0007`, `HOSTING_REQUIREMENTS.md`, `P05_05_*`, `P05_ENGINEERING_HANDOFF.md`, `PHASE_05_RELEASE.md`, `SITEPULSE_PHASE_TRACKER.md`) still referenced PR #24 as Draft/unmerged, `P05-05` gate as OPEN, `public/favicon.ico` as `0` bytes, or `laravel/framework` `v13.44.1`. **Resolved in documentation commits on `audit/phase-05-release-candidate`.** |
+| `P06-03` | Low–Medium (Build Order — Documented) | `resources/css/app.css` declares `@source` on `vendor/laravel/framework/.../Pagination` and `storage/framework/views/*.php`; building CSS without `vendor/` emits `48,499` B vs `52,168` B (`vendor/` installed), and uncleared `storage/framework/views/*.php` bloats output (`69,421` B observed). **Documented in `docs/DEPLOYMENT.md`.** |
+| `P06-04` | Low–Medium (Ops — Documented) | With Zend OPcache enabled, running `php artisan config:cache` without draining/reloading active PHP workers temporarily served stale `SESSION_LIFETIME` (`7200s`) until worker reload (`1m` took effect immediately after reload). **Documented in `docs/DEPLOYMENT.md`.** |
+| `P06-05` | Governance (Maintainer Decision) | Pending before `v0.1.0` (`P05-07`): dedicated private Code of Conduct channel (`CODE_OF_CONDUCT.md` currently notes none), `SafeHttpClient::USER_AGENT` (`SitePulse/1.0`) confirmation, GitHub `homepage` (`null`) + `1280x640` social preview upload, and release tarball vs source-archive distribution format. |
+
+### 6. Final Automated Regression Verification (`637703b` + Audit Docs)
+
+- `php vendor/bin/pint --test` — **passed**
+- `composer validate --strict` & `composer check-platform-reqs --lock` (`PHP 8.3.6`) — **valid / all requirements met**
+- `composer audit --no-interaction` — **0 security vulnerability advisories**
+- `npm audit` — **0 vulnerabilities** (`found 0 vulnerabilities`)
+- `npm run build` (`vite v7.3.8`) — **built cleanly (`app-DwS99q-w.css` `52.17 kB`, `app-O4mCXg0L.js` `65.80 kB`, 10 `@fontsource` fonts)**
+- `php artisan test` — **478 passed (3,430 assertions)** (`64.68s`)
+- `npm run test:browser` (unfiltered Chromium Playwright) — **38 passed** (`6.7m`)
+
+**Recommendation:** **`P05-06` is READY FOR MAINTAINER REVIEW AND CONDITIONAL APPROVAL**, subject to maintainer review of this audit PR and resolution/acceptance of the open pre-`v0.1.0` presentation and governance items (`P06-01`, `P06-05`) prior to `P05-07` tag/release authorization.

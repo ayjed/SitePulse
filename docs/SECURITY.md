@@ -1,6 +1,6 @@
 # Security Notes and Threat Model
 
-**Status:** IN REVIEW (Phase 00 Final Technical Corrections)  
+**Status:** APPROVED (Phase 00 threat-model baseline; subsequent accepted decisions remain authoritative)
 **Date:** 2026-11-23  
 
 > For public vulnerability disclosure policy and reporting status, see the root [SECURITY.md](../SECURITY.md). This document covers internal security architecture, SSRF defenses, and threat modeling.

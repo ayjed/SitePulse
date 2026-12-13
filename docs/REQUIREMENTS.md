@@ -1,6 +1,6 @@
 # Product Requirements Document
 
-**Status:** IN REVIEW (Phase 00 Final Technical Corrections)  
+**Status:** APPROVED (Phase 00 requirements baseline; subsequent accepted decisions remain authoritative)
 **Date:** 2026-11-23  
 **Target Milestone:** v1.0.0 MVP  
 

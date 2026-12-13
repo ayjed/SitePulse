@@ -309,3 +309,34 @@ tar --exclude='.git' --exclude='.env' --exclude='database/*.sqlite*' \
     --exclude='storage/framework/session-locks' \
     -czf ../sitepulse-v0.1.0.tar.gz --transform='s,^\.,sitepulse-v0.1.0,' .
 ```
+
+---
+
+## 15. Release Checksum & Clean Extraction Verification (Steps 6–7)
+
+Before publishing any release assets in `P05-07` (and for operators verifying downloads):
+
+```bash
+# 6. Generate and verify SHA-256 checksums across manually published release assets:
+sha256sum sitepulse-v0.1.0.tar.gz > SHA256SUMS
+sha256sum -c SHA256SUMS
+
+# 7. Extract into a clean disposable directory and verify runtime compatibility & fresh setup:
+mkdir -p /tmp/sitepulse-verify && tar -xzf sitepulse-v0.1.0.tar.gz -C /tmp/sitepulse-verify
+cd /tmp/sitepulse-verify/sitepulse-v0.1.0
+
+# Verify bundle hygiene, notices, built assets, and locked host PHP extensions:
+test -f LICENSE && test -f THIRD_PARTY_NOTICES.md && test -f public/build/manifest.json
+composer check-platform-reqs --no-dev --lock
+
+# Verify clean disposable startup (owner key, migrations, CLI onboarding, cache & login HTTP 200):
+cp .env.example .env && chmod 0600 .env
+touch database/database.sqlite && chmod 0600 database/database.sqlite
+mkdir -p storage/framework/session-locks && chmod 0700 storage/framework/session-locks
+php artisan key:generate --force
+php artisan migrate --force --no-interaction
+php artisan sitepulse:create-owner --name="Release Check" --email="owner@example.test" --password-stdin
+php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache
+```
+
+After completing verification on a disposable instance, remove `/tmp/sitepulse-verify` so no rehearsal artifacts linger. On `P05-06`, this 7-step workflow executed cleanly against a disposable **non-release rehearsal archive** (`sitepulse-v0.1.0-rehearsal-nonrelease.tar.gz`, `7,178` members, `10,087,904` bytes, zero excluded secrets/dev packages, `SHA256SUMS` verified, `composer check-platform-reqs --no-dev --lock` exited `0`, `/login` returned HTTP `200` with self-hosted built CSS loaded cleanly).

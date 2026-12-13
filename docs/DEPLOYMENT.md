@@ -236,7 +236,7 @@ Run `php artisan config:cache` and reload or drain active PHP web workers after 
 - **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
 - Drain workers and clear copied session state on rollback before resuming service. Verify fresh owner sign-in against the rolled-back code and assets.
 
-During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#formal-p05-06-deployment-retest)
+During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#p05-06-final-release-candidate-audit)
 
 ---
 
@@ -262,3 +262,50 @@ During formal P05-06, repeat the session-specific checks on the approved deploym
 | Local Windows Apache `2.4.58` HTTPS probe | Static/PHP probe reached `200 OK`; full SitePulse Laravel rehearsal blocked downstream by `pdo_sqlite` SAC block | **Not completed for SitePulse** |
 | Production Nginx / Apache Linux VPS, Docker, cPanel, CloudLinux, Plesk | Documented reference guidance only | **Unverified until host rehearsal** |
 | Shared hosts without 1-min cron / CLI / direct outbound TCP / MariaDB | Incompatible or unverified | **Unsupported / unverified** |
+
+---
+
+## 14. Production Release Packaging (`P05-07` Target Format)
+
+When authorized by the maintainer in `P05-07`, `v0.1.0` distributes **both** GitHub-generated source archives and a pre-built production bundle alongside `SHA256SUMS` built from the exact approved release commit:
+
+- **Intended release assets (`P05-07`):**
+  1. GitHub-generated source archives (`.tar.gz` and `.zip` attached to the release tag)
+  2. `sitepulse-v0.1.0.tar.gz` — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
+  3. `SHA256SUMS` covering manually published release assets (see [Section 15](#15-release-checksum--clean-extraction-verification))
+
+> [!IMPORTANT]
+> Any bundle built prior to formal `P05-06` and `P05-07` maintainer approval is strictly a **non-release rehearsal artifact** (do **not** tag `v0.1.0` or publish rehearsal tarballs). The final release bundle must be assembled from the eventual approved release commit.
+
+### Mandatory Inclusions and Exclusions
+
+The production bundle MUST exclude:
+- `.env` files, credentials, and `APP_KEY` values (retain `.env.example` only)
+- Development databases (`*.sqlite*`)
+- Session files (`storage/framework/sessions/*`), `storage/framework/session-locks/`, and runtime logs (`storage/logs/*.log`)
+- `node_modules/` and Composer development-only dependencies (`pestphp/*`, `phpunit/*`, `mockery/*`, `fakerphp/*`, `laravel/pint`, `laravel/pail`)
+- Git internals (`.git/`), temporary test artifacts, and private fixture data
+
+### Build and Assembly Procedure (Steps 1–5)
+
+Run inside an isolated staging directory exported directly from the pinned release commit (`git archive HEAD`):
+
+```bash
+# 1. Install locked production Composer dependencies (no dev packages):
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# 2. Install locked npm dependencies in the build environment:
+npm ci --no-fund
+
+# 3. Clear any stale compiled Blade views before scanning Tailwind @source paths:
+rm -f storage/framework/views/*.php
+
+# 4. Build compiled Vite / @fontsource production assets into public/build/:
+npm run build
+
+# 5. Remove build-only node_modules/, keep runtime caches/logs/sessions empty, and archive:
+rm -rf node_modules storage/logs/*.log storage/framework/sessions/* storage/framework/cache/data/*
+tar --exclude='.git' --exclude='.env' --exclude='database/*.sqlite*' \
+    --exclude='storage/framework/session-locks' \
+    -czf ../sitepulse-v0.1.0.tar.gz --transform='s,^\.,sitepulse-v0.1.0,' .
+```

@@ -272,7 +272,7 @@ When authorized by the maintainer in `P05-07`, `v0.1.0` distributes **both** Git
 - **Intended release assets (`P05-07`):**
   1. GitHub-generated source archives (`.tar.gz` and `.zip` attached to the release tag)
   2. `sitepulse-v0.1.0.tar.gz` — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
-  3. `SHA256SUMS` covering manually published release assets (see [Section 15](#15-release-checksum--clean-extraction-verification))
+  3. `SHA256SUMS` covering manually published release assets (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67))
 
 > [!IMPORTANT]
 > Any bundle built prior to formal `P05-06` and `P05-07` maintainer approval is strictly a **non-release rehearsal artifact** (do **not** tag `v0.1.0` or publish rehearsal tarballs). The final release bundle must be assembled from the eventual approved release commit.

@@ -6,7 +6,7 @@ SitePulse is a self-hosted, single-owner dashboard for tracking HTTP and HTTPS a
 
 - CLI owner provisioning and authenticated monitor management.
 - Bounded availability and latency history, incident tracking and durable alert events.
-- Destination-validated HTTP probes, verified HTTPS origin certificate attribution and authenticated SMTP transport.
+- Destination-validated HTTP probes using the retained `SitePulse/1.0 (+https://github.com/ayjed/SitePulse)` User-Agent (protocol identifier kept separate from application release `v0.1.0`), verified HTTPS origin certificate attribution and authenticated SMTP transport.
 - Responsive dashboards with latency summaries and equivalent data tables (`P05-05` accessibility gate approved under documented Edge + Windows Narrator + Chromium Playwright M9 scope and accepted evidence limitations; see [P05_05_ACCESSIBILITY_EVIDENCE.md](audits/P05_05_ACCESSIBILITY_EVIDENCE.md)).
 - An owner idle-session warning with keyboard-operable renewal that preserves in-progress edits (`M8`/`M9` verified under the documented assessment scope and accepted BFCache/transcript limitations).
 
@@ -16,4 +16,4 @@ Use one application host with database or local file sessions and a private shar
 
 Synchronous DNS can block past a scheduling boundary. Ambiguous SMTP acknowledgements can result in duplicate provider acceptance. Report vulnerabilities through the private security channel. [Changelog](../CHANGELOG.md) · [Security policy](../SECURITY.md)
 
-**Before publication** Pin the approved candidate and artifact, confirm the version and HTTP user agent, review license notices and archive checksums, and finalize support and conduct routing.
+**Before publication** Pin the approved candidate commit, finalize `sitepulse-v0.1.0.tar.gz` and `SHA256SUMS` from that commit, confirm uploaded social preview and dedicated private conduct routing, and review license and third-party notices (HTTP monitoring continues identifying as `SitePulse/1.0 (+https://github.com/ayjed/SitePulse)`).

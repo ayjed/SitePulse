@@ -16,28 +16,28 @@ This document tracks SitePulse's visual identity and GitHub social preview speci
   - `Not checked`: Slate (`slate-*`) with neutral glyph
 - **Chart & focus accents:** Latency sparkline (`sky`) with accessible data-table alternatives, plus visible interactive keyboard focus rings across light, dark, and `forced-colors` themes.
 
-## 2. Open-Source Brand Identity (Implemented in Code; Publication Sign-Off Pending)
+## 2. Open-Source Brand Identity
 
 - **Product Name:** SitePulse
 - **Tagline:** *Know when your websites go down.*
 - **Logo Mark & Palette:** Pulse-waveform `<x-sitepulse-logo>` emblem (`--sp-*` semantic tokens) paired with `Inter` UI typography and `Roboto Mono` telemetry readouts, aligned across favicons and documentation.
-- **Note on repository screenshots:** Existing `docs/images/*.png` files were captured `2026-11-28` on the pre-redesign `1818532` baseline; refreshing them to match the PR #24 redesign remains open prior to `v0.1.0` publication.
+- **Repository screenshots:** All five PNG files under [`docs/images/`](images/) (`dashboard-desktop.png`, `dashboard-dark.png`, `dashboard-mobile.png`, `monitor-detail-uptime-latency.png`, `monitor-incidents-checks.png`) were refreshed from the redesigned application using isolated synthetic fixture data (`*.acme.example.test`).
 
-## 3. GitHub Social Preview Specification (`1280 x 640`)
+## 3. GitHub Social Preview Asset (`1280 x 640`)
 
-Prepared as a Figma-ready design specification for export (`PNG`, under `1 MB`) and manual maintainer upload under GitHub **Repository Settings -> General -> Social preview** once approved:
+Generated as a flat, high-contrast PNG ([`docs/images/social-preview.png`](images/social-preview.png), `1280 x 640 px`, `92,882` bytes / under GitHub's `1 MB` limit) embedding the official `<x-sitepulse-logo>` SVG mark, self-hosted `Inter` / `Roboto Mono` typography, and the refreshed desktop dashboard screenshot for upload under GitHub **Repository Settings -> General -> Social preview**:
 
 | Property | Specification |
 |---|---|
-| **Canvas size** | `1280 x 640 px` (`2:1` aspect ratio, exported `1x` PNG `< 1 MB`) |
+| **Repository asset** | [`docs/images/social-preview.png`](images/social-preview.png) |
+| **Canvas size & weight** | `1280 x 640 px` (`2:1` aspect ratio, `90.7 KiB` PNG `< 1 MB`) |
 | **Safe margin** | `56 px` inset on all four edges (`1168 x 528 px` active content zone) so GitHub card thumbnails never clip logos or text |
-| **Background** | Deep Midnight Slate (`#0F172A`) with subtle `1px` `#1E293B` coordinate grid (`4%` opacity) and soft `#10B981` radial glow behind the right preview card |
-| **Left column (`x: 56..600`)** | 1. Pulse waveform icon (`48x48`, `#10B981`) + `SitePulse` wordmark (`44px` Instrument Sans Bold, `#F8FAFC`)<br>2. Tagline (`32px` Instrument Sans SemiBold, `#E2E8F0`): *"Know when your websites go down."*<br>3. Subcopy (`20px`, `#94A3B8`): *"Lightweight, self-hosted website uptime & outage alerting."*<br>4. Metadata pill (`16px` Mono, `#34D399` border `#10B981/30`): `PHP 8.3/8.4 · Laravel · Livewire · SQLite / MySQL` |
-| **Right column (`x: 632..1224`)** | Framed browser window (`border-radius: 16px`, `1px` `#334155` stroke, soft drop shadow) embedding `docs/images/dashboard-dark.png` or `docs/images/dashboard-desktop.png` cropped cleanly to show the monitor status cards and latency sparkline |
-| **Accessibility check** | Maintain `>= 4.5:1` contrast between `#F8FAFC`/`#E2E8F0` text and `#0F172A` surface |
+| **Background & surface** | Flat Midnight Slate (`#0F172A`) with crisp `#1E293B` / `#334155` borders (zero gradients or glass effects) |
+| **Left column** | 1. Pulse waveform SVG logo (`#10B981`) + `SitePulse` wordmark (`Inter` Bold `#F8FAFC`)<br>2. `#10B981` accent bar + tagline (*"Know when your websites go down."*)<br>3. Supporting description: *"Self-hosted website monitoring."*<br>4. Flat badge (`Open Source · MIT License`) and repository URL (`github.com/ayjed/SitePulse`) |
+| **Right column** | Clean flat browser window frame (`1px` `#334155` border) embedding [`docs/images/dashboard-desktop.png`](images/dashboard-desktop.png) |
+| **Accessibility check** | Maintainer contrast `>= 4.5:1` (`#F8FAFC`/`#CBD5E1`/`#34D399` against `#0F172A`) |
 
-## 4. Next Action Required
+## 4. Upload & Verification Procedure
 
-Before publishing a tagged release (`P05-06` / `P05-07`):
-1. Confirm final sign-off on the integrated `<x-sitepulse-logo>`, favicons, tagline (`Know when your websites go down.`), and optional `docs/images/*.png` screenshot refresh.
-2. Export and upload the `1280 x 640` PNG social preview under GitHub Repository **Settings -> Social preview** (and confirm optional repository homepage metadata).
+1. Leave GitHub repository `homepage` unset (`null`).
+2. Upload [`docs/images/social-preview.png`](images/social-preview.png) under GitHub **Repository Settings -> General -> Social preview** -> **Edit** -> **Upload an image...** unless already verified uploaded by the maintainer.

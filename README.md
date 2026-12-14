@@ -135,7 +135,7 @@ Review the full operator runbook and hosting constraints before any deployment o
 ## Contributing & Governance
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development prerequisites, Pint formatting, Pest/browser tests, and PR guidelines
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards (moderation under `@ayjed`)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards and [dedicated private conduct reporting](CODE_OF_CONDUCT.md#private-conduct-reporting) (`@ayjed`)
 - [SUPPORT.md](SUPPORT.md) — troubleshooting channels and sensitive data warnings
 - [CHANGELOG.md](CHANGELOG.md) — pre-release history
 - [PROJECT_RULES.md](PROJECT_RULES.md) · [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md) · [docs/phases/PHASE_05_RELEASE.md](docs/phases/PHASE_05_RELEASE.md)

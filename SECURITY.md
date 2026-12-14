@@ -7,7 +7,7 @@ SitePulse is currently in pre-release development (**Phase 05 — IN PROGRESS**;
 - **Private vulnerability reporting status:** As of `2026-11-28`, GitHub Private Vulnerability Reporting is **enabled** on this repository (`https://github.com/ayjed/SitePulse/security/advisories/new`).
 - **How to report a security vulnerability privately:** Open a confidential advisory report via [GitHub Private Vulnerability Reporting](https://github.com/ayjed/SitePulse/security/advisories/new) (or navigate to the repository **Security** tab -> **Advisories** -> **Report a vulnerability**). No separate security contact email address or bug bounty program is published.
 - **Public issue and PR prohibition:** Do **not** report security vulnerabilities through public GitHub issues, pull requests, comments, or discussions. Do **not** publish exploit payloads, SSRF bypass chains, credential-leak reproductions, private IP targets, or unpatched vulnerability details in public forums.
-- **Scope boundary with Community Conduct:** Non-security community behavior or moderation concerns are **not** security advisories and remain governed separately by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) (any dedicated private conduct reporting mechanism remains an outstanding maintainer decision).
+- **Scope boundary with Community Conduct:** Non-security community behavior or moderation concerns are **not** security advisories and remain governed separately by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) via its [dedicated private reporting form](CODE_OF_CONDUCT.md#private-conduct-reporting).
 
 Please share affected version or commit, reproduction steps, impact assessment, and any suggested remediation privately through the advisory form.
 

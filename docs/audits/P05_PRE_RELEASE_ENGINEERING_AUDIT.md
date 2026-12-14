@@ -1,6 +1,6 @@
 # Preliminary SitePulse release engineering audit
 
-**Status** Historical `2026-11-28` preliminary baseline preserved immediately below; superseded by formal `P05-05` gate approval (`2026-12-13`, [PR #24](https://github.com/ayjed/SitePulse/pull/24) merged into `main` at `637703b`) and **`P05-06` APPROVED by `@ayjed` (`2026-12-14`)**, subsequently merged into `main` at `7d7043c16d7074607149b0a893f90331c7b641d4` via [PR #27](https://github.com/ayjed/SitePulse/pull/27) (`P05-07` `IN PROGRESS` on `release/v0.1.0-preparation`; Phase 05 `IN PROGRESS` `6/7` / `85.7%`).
+**Status** Historical `2026-11-28` preliminary baseline preserved immediately below; superseded by formal `P05-05` gate approval (`2026-12-13`, [PR #24](https://github.com/ayjed/SitePulse/pull/24) merged into `main` at `637703b`), **`P05-06` APPROVED by `@ayjed` (`2026-12-14`)** ([PR #27](https://github.com/ayjed/SitePulse/pull/27) merged into `main` at `7d7043c16d7074607149b0a893f90331c7b641d4`), and **`P05-07` & Phase 05 APPROVED AND COMPLETE (`2026-12-14`, `7/7` tasks)** following official publication of [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) on `ba8d11b429f4be16e829bef1d8ee07dfcf4bd924` (see [Phase 05 engineering handoff](P05_ENGINEERING_HANDOFF.md#official-v010-publication-and-p05-07-closure-2026-12-14)).
 
 **Historical 2026-11-28 preliminary recommendation (superseded below):** GO for technical review and manual verification preparation. NO-GO for closing the gate, approving the candidate or publishing v0.1.0.
 

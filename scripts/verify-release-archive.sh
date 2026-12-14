@@ -66,6 +66,16 @@ if [[ -L "$ARCHIVE" ]]; then
     exit 1
 fi
 
+umask 077
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/sitepulse_verify_XXXXXX")"
+chmod 0700 "$TMP_DIR"
+cleanup() {
+    if [[ -n "${TMP_DIR:-}" && -d "$TMP_DIR" ]]; then
+        rm -rf "$TMP_DIR"
+    fi
+}
+trap cleanup EXIT INT TERM
+
 if [[ -n "$CHECKSUMS" ]]; then
     if [[ ! -f "$CHECKSUMS" || -L "$CHECKSUMS" ]]; then
         echo "Checksums manifest must be an existing regular file (not a symlink): $CHECKSUMS" >&2
@@ -149,8 +159,9 @@ PY
 fi
 
 export LC_ALL=C TZ=UTC
+export SITEPULSE_VERIFY_TMP="$TMP_DIR"
 
-MEMBER_COUNT="$(python3 - "$ARCHIVE" "$EXPECTED_PREFIX" <<'PY'
+MEMBER_COUNT="$(python3 - "$ARCHIVE" "$EXPECTED_PREFIX" "$TMP_DIR" <<'PY'
 import json
 import os
 import re
@@ -160,6 +171,11 @@ import tarfile
 
 archive_path = sys.argv[1]
 expected_prefix = sys.argv[2]
+verify_tmp_dir = sys.argv[3]
+
+if not os.path.isdir(verify_tmp_dir) or os.path.islink(verify_tmp_dir) or (os.stat(verify_tmp_dir).st_mode & 0o777) != 0o700:
+    sys.stderr.write(f"Unsafe verification temporary directory permissions: {verify_tmp_dir}\n")
+    sys.exit(1)
 
 def fail(message: str) -> None:
     sys.stderr.write(message + "\n")
@@ -402,7 +418,11 @@ try:
         if ext_url_match:
             fail(f"External URL found in compiled CSS: {ext_url_match.group(0)}")
 
-        tar_lines = subprocess.check_output(["tar", "-tzf", archive_path], stderr=subprocess.PIPE).decode("utf-8", errors="surrogateescape").splitlines()
+        tar_listing_path = os.path.join(verify_tmp_dir, "tar_entries.txt")
+        with open(tar_listing_path, "wb") as listing_fh:
+            subprocess.run(["tar", "-tzf", archive_path], stdout=listing_fh, stderr=subprocess.PIPE, check=True)
+        with open(tar_listing_path, "r", encoding="utf-8", errors="surrogateescape") as listing_rfh:
+            tar_lines = listing_rfh.read().splitlines()
         if len(tar_lines) != len(members):
             fail(f"Archive listing consistency mismatch: tar returned {len(tar_lines)} entries, tarfile parsed {len(members)}.")
 

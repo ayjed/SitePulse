@@ -21,7 +21,7 @@ This document tracks SitePulse's visual identity and GitHub social preview speci
 - **Product Name:** SitePulse
 - **Tagline:** *Know when your websites go down.*
 - **Logo Mark & Palette:** Pulse-waveform `<x-sitepulse-logo>` emblem (`--sp-*` semantic tokens) paired with `Inter` UI typography and `Roboto Mono` telemetry readouts, aligned across favicons and documentation.
-- **Repository screenshots:** All five PNG files under [`docs/images/`](images/) (`dashboard-desktop.png`, `dashboard-dark.png`, `dashboard-mobile.png`, `monitor-detail-uptime-latency.png`, `monitor-incidents-checks.png`) were refreshed from the redesigned application using isolated synthetic fixture data (`*.acme.example.test`).
+- **Repository screenshots (Approved `2026-12-14` by `@ayjed`):** All five PNG files under [`docs/images/`](images/) (`dashboard-desktop.png` `1440×1000` `101,215 B`, `dashboard-dark.png` `1440×1000` `103,021 B`, `dashboard-mobile.png` `780×3144` `226,461 B`, `monitor-detail-uptime-latency.png` `1440×2583` `245,141 B`, `monitor-incidents-checks.png` `1440×2493` `246,219 B`) were refreshed from the redesigned application (`4786c5d`) using isolated synthetic fixture data (`*.acme.example.test`, `Demo Owner`), visually inspected, and approved by `@ayjed` on `2026-12-14`.
 
 ## 3. GitHub Social Preview Asset (`1280 x 640`)
 
@@ -37,7 +37,7 @@ Generated as a flat, high-contrast PNG ([`docs/images/social-preview.png`](image
 | **Right column** | Clean flat browser window frame (`1px` `#334155` border) embedding [`docs/images/dashboard-desktop.png`](images/dashboard-desktop.png) |
 | **Accessibility check** | Maintainer contrast `>= 4.5:1` (`#F8FAFC`/`#CBD5E1`/`#34D399` against `#0F172A`) |
 
-## 4. Upload & Verification Procedure
+## 4. Upload & Approval Status (`2026-12-14`)
 
-1. Leave GitHub repository `homepage` unset (`null`).
-2. Upload [`docs/images/social-preview.png`](images/social-preview.png) under GitHub **Repository Settings -> General -> Social preview** -> **Edit** -> **Upload an image...** unless already verified uploaded by the maintainer.
+- **Maintainer visual & upload confirmation (`@ayjed`, `2026-12-14`):** All five refreshed screenshots under [`docs/images/`](images/) and the `1280 × 640` [`docs/images/social-preview.png`](images/social-preview.png) asset were visually reviewed and approved; `@ayjed` confirmed uploading `social-preview.png` to GitHub Repository Settings and keeping repository homepage unset (`null`).
+- **Independently observed repository metadata (`2026-12-14T10:12Z`):** GitHub REST (`GET /repos/ayjed/SitePulse`) and GraphQL confirmed `homepage: null` (`private: false`, `default_branch: main`), while GraphQL (`usesCustomOpenGraphImage: false`) and public HTML `<meta property="og:image">` continued returning GitHub's generated `opengraph.githubassets.com` card rather than a custom `repository-images.githubusercontent.com` URL (recorded transparently to distinguish maintainer-confirmed upload from publicly observable OG metadata).

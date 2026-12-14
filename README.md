@@ -40,11 +40,11 @@ Once `v0.1.0` is tagged and published on GitHub Releases, two download formats w
 
 ### 1. Verify `SHA256SUMS` and Extract Safely
 
-Download the chosen archive and `SHA256SUMS` into the same directory and verify the cryptographic digest before extracting:
+Download the chosen archive and `SHA256SUMS` into the same directory and verify the cryptographic digest before extracting (`SHA256SUMS` provides file integrity verification, not independent publisher authentication):
 
 ```bash
 # Linux (coreutils):
-sha256sum -c SHA256SUMS --ignore-missing
+sha256sum --strict -c SHA256SUMS
 # macOS:
 shasum -a 256 -c SHA256SUMS
 # Windows PowerShell:

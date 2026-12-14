@@ -1,12 +1,6 @@
-# SitePulse v0.1.0 Release Notes (Candidate)
+# SitePulse v0.1.0
 
-> **Release status:** Candidate release notes prepared under `P05-07` (`release/v0.1.0-preparation`). `P05-01`–`P05-06` are approved and integrated on `main` (`7d7043c16d7074607149b0a893f90331c7b641d4`); `v0.1.0` has **not yet been tagged or published** pending final PR review and separate maintainer publication authorization.
-
----
-
-## Overview
-
-SitePulse `v0.1.0` is the first public release of SitePulse: a lightweight, self-hosted, single-owner HTTP and HTTPS website monitoring application built with Laravel 13, Livewire 4, and Tailwind CSS v4. It is designed to run on compatible PHP infrastructure with SQLite (WAL) or MySQL 8.0 and a standard one-minute system cron scheduler.
+SitePulse `v0.1.0` is a lightweight, self-hosted, single-owner HTTP and HTTPS website monitoring application built with Laravel 13, Livewire 4, and Tailwind CSS v4. It runs on compatible PHP infrastructure with SQLite (WAL) or MySQL 8.0 and a standard one-minute system cron scheduler.
 
 ## Highlights
 
@@ -26,12 +20,12 @@ SitePulse `v0.1.0` is the first public release of SitePulse: a lightweight, self
 
 ## Distribution, Installation & Upgrade Guidance
 
-- **Distribution assets (once published by `@ayjed`):**
-  1. `sitepulse-v0.1.0.tar.gz` — production bundle containing clean source, `--no-dev` Composer dependencies, compiled Vite assets (`public/build/`), `LICENSE`, and `THIRD_PARTY_NOTICES.md`.
-  2. GitHub-generated source archives (`.tar.gz` and `.zip`).
-  3. `SHA256SUMS` for cryptographic digest verification (`sha256sum -c SHA256SUMS`).
-- **Quick install & verification:** Verify `SHA256SUMS`, extract safely, copy `.env.example` to `.env` with `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `SESSION_SECURE_COOKIE=true`, generate `APP_KEY` once, run `php artisan migrate --force`, provision the owner account with `php artisan sitepulse:create-owner --password-stdin` (minimum 12-character password; database seeding creates zero users), cache config/routes/views/events, and explicitly enable `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` only after verifying database, backups, cron, and SMTP TLS. Full steps: [README.md](../README.md#installing-from-a-release) and [DEPLOYMENT.md](DEPLOYMENT.md#14-production-release-packaging-p05-07-target-format).
-- **Upgrade notes:** `v0.1.0` is the initial public release. Operators upgrading from an earlier pre-release checkout prior to idle-session timing ([ADR-0007](decisions/ADR-0007-owner-idle-session-extension.md)) must run `php artisan migrate --force`, rebuild configuration caches (`php artisan optimize:clear` then `config:cache`/`route:cache`/`view:cache`/`event:cache`), reload or drain OPcache-active PHP workers, and require existing owner sessions to sign in again.
+- **Distribution assets:**
+  1. `sitepulse-v0.1.0.tar.gz` — production bundle containing clean source, `--no-dev` Composer dependencies, compiled Vite assets (`public/build/`), `LICENSE`, `CHANGELOG.md`, and `THIRD_PARTY_NOTICES.md`.
+  2. GitHub-generated source archives (`Source code (tar.gz)` and `.zip`).
+  3. `SHA256SUMS` — single-entry cryptographic SHA-256 digest file for `sitepulse-v0.1.0.tar.gz` (`sha256sum --strict -c SHA256SUMS`; SHA-256 checksums verify download integrity rather than independent publisher authentication).
+- **Quick install & verification:** Verify `SHA256SUMS`, extract cleanly, copy `.env.example` to `.env` with `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `SESSION_SECURE_COOKIE=true`, generate `APP_KEY` once, run `php artisan migrate --force`, provision the owner account with `php artisan sitepulse:create-owner --password-stdin` (minimum 12-character password; database seeding creates zero users), cache config/routes/views/events, and explicitly enable `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` only after verifying database, backups, cron, and SMTP TLS. Full steps: [README.md](../README.md#installing-from-a-release) and [DEPLOYMENT.md](DEPLOYMENT.md#14-production-release-packaging-p05-07-target-format).
+- **Upgrade notes:** `v0.1.0` is the first tagged version. Operators upgrading from an earlier pre-release checkout prior to idle-session timing ([ADR-0007](decisions/ADR-0007-owner-idle-session-extension.md)) must run `php artisan migrate --force`, rebuild configuration caches (`php artisan optimize:clear` then `config:cache`/`route:cache`/`view:cache`/`event:cache`), reload or drain OPcache-active PHP workers, and require existing owner sessions to sign in again.
 
 ## Security & Privacy Considerations
 
@@ -42,7 +36,7 @@ SitePulse `v0.1.0` is the first public release of SitePulse: a lightweight, self
 ## Accessibility Evidence Scope (`P05-05` Approved `2026-12-13`)
 
 - The mandatory `P05-05` accessibility gate closed on `2026-12-13` for the redesigned `v0.1.0` candidate under the maintainer-approved `M9` scope covering **Microsoft Edge + Windows Narrator + Chromium Playwright / `@axe-core/playwright`** (Firefox/NVDA remains optional extra coverage).
-- Preserved accepted evidence limitations: zero verbatim Narrator speech transcripts were recorded (`M9-S2` aggregate `PASSED` + structured/automated/functional evidence used), Edge BFCache restoration remains unverified while preserving strict `Cache-Control: no-store`, criterion `2.3.1` used non-PEAT CSS/JS/human visual evaluation, and no independent third-party WCAG conformance certification is claimed. See [P05_05_ACCESSIBILITY_EVIDENCE.md](audits/P05_05_ACCESSIBILITY_EVIDENCE.md).
+- Preserved accepted evidence limitations: zero verbatim Narrator speech transcripts were recorded (`M9-S2` aggregate `PASSED` + structured/automated/functional evidence used), Edge BFCache restoration remains unverified while preserving strict `Cache-Control: no-store`, criterion `2.3.1` used non-PEAT CSS/JS/human visual evaluation, and no independent third-party WCAG certification or blanket conformance claim is made. See [P05_05_ACCESSIBILITY_EVIDENCE.md](audits/P05_05_ACCESSIBILITY_EVIDENCE.md).
 
 ## Known Limitations
 

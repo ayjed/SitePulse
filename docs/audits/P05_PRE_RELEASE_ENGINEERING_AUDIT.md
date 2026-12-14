@@ -1,8 +1,8 @@
 # Preliminary SitePulse release engineering audit
 
-**Status** Historical P05-05 baseline preserved below; P05-06 Release Candidate Engineering Audit executed `2026-12-13` on `main` `637703b214cf8160b05e34bd068a0f715531e040` (`audit/phase-05-release-candidate`, awaiting `@ayjed` approval)., the accessibility gate is OPEN and formal P05-06 acceptance remains pending.
+**Status** Historical `2026-11-28` preliminary baseline preserved immediately below; superseded by formal `P05-05` gate approval (`2026-12-13`, [PR #24](https://github.com/ayjed/SitePulse/pull/24) merged into `main` at `637703b`) and **`P05-06` APPROVED by `@ayjed` (`2026-12-14`)** on candidate branch `audit/phase-05-release-candidate` ([PR #27](https://github.com/ayjed/SitePulse/pull/27), awaiting merge into `main`; `P05-07` `NOT STARTED`; Phase 05 `IN PROGRESS` `6/7` / `85.7%`).
 
-**Recommendation** GO for technical review and manual verification preparation. NO-GO for closing the gate, approving the candidate or publishing v0.1.0.
+**Historical 2026-11-28 preliminary recommendation (superseded below):** GO for technical review and manual verification preparation. NO-GO for closing the gate, approving the candidate or publishing v0.1.0.
 
 ## Baseline
 
@@ -71,7 +71,7 @@ The maintainer or another reviewer can run the walkthrough, record real evidence
 
 ## P05-06 Final Release Candidate Engineering Audit (`2026-12-13`)
 
-**Status:** Audit executed against `main` [`637703b214cf8160b05e34bd068a0f715531e040`](https://github.com/ayjed/SitePulse/commit/637703b214cf8160b05e34bd068a0f715531e040) on documentation-audit branch `audit/phase-05-release-candidate` — **`P05-06` remains IN REVIEW pending formal `@ayjed` approval** (do not self-approve, tag, or release `v0.1.0`).
+**Status:** **APPROVED BY `@ayjed` (`2026-12-14`)** on candidate branch `audit/phase-05-release-candidate` ([PR #27](https://github.com/ayjed/SitePulse/pull/27), awaiting merge into `main` `e026edde5911551e7659f5815f393a609a08fad6`). Does **not** merge PR #27, start `P05-07`, approve Phase 05 overall (`6/7`, `85.7%`), create tags, or publish `v0.1.0`.
 
 ### 1. Baseline & Evidence Scope
 
@@ -126,4 +126,11 @@ The maintainer or another reviewer can run the walkthrough, record real evidence
 - `php artisan test` — **478 passed (3,430 assertions)** (`64.68s`)
 - `npm run test:browser` (unfiltered Chromium Playwright) — **38 passed** (`6.7m`)
 
-**Findings status:** All `P06-01`–`P06-05` findings are resolved/closed (`2026-12-14`), preserving all historical technical, hosting, operational, and accessibility limitations (`no` production code, lockfile, or test changes). Pending final pre-approval verification checks before recording formal `@ayjed` `P05-06` sign-off.
+## Formal Maintainer `P05-06` Approval (`2026-12-14`, `@ayjed`)
+
+- **Maintainer:** `@ayjed`
+- **Approval date:** `2026-12-14`
+- **Task:** `P05-06 — Final release candidate verification`
+- **Status:** **APPROVED** (recorded on candidate branch `audit/phase-05-release-candidate` / [PR #27](https://github.com/ayjed/SitePulse/pull/27), pending explicit merge authorization into `main` `e026edde5911551e7659f5815f393a609a08fad6`)
+- **Scope:** Documented `P05-06` engineering audit, resolved findings (`P06-01`–`P06-05`), and accepted technical, operational, external-hosting, and M9 accessibility limitations (`4786c5dea01e846f18c4c6eec8d4b7d2c505b6da` code/test/lockfile tree unchanged; `6/7` / `85.7%` Phase 05 tasks approved; `P05-07` `NOT STARTED`; Phase 05 `IN PROGRESS`).
+- **Pre-approval verification (`2026-12-14`):** `ALL_MD_FILES=52 ALL_MD_LINK_ERRORS=0`, `https://forms.gle/746xeHnF58nC2a6B7` responder URL `HTTP/2 200`, `git diff --check` clean, `Pint` passed, `composer validate --strict` & `composer check-platform-reqs --lock` clean (`PHP 8.3.6`), `composer audit` (`0` advisories), `npm audit` (`0` vulnerabilities), zero non-doc/asset changes vs `4786c5d`, and all six `docs/images/*.png` files SHA-256 unchanged since `6fae03d`. Note: publicly observable GitHub GraphQL (`usesCustomOpenGraphImage: false`) and HTML `og:image` still displayed the default GitHub card at `2026-12-14T10:12Z`, preserved distinctly from maintainer `@ayjed`'s `2026-12-14` upload confirmation (`homepage: null` independently verified).

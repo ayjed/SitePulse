@@ -12,9 +12,9 @@
 - [x] Configure `.github/FUNDING.yml` only if appropriate (`@ayjed` active GitHub Sponsors).
 - [x] Tag first version and publish release notes ([`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) published `2026-12-14T12:51:53Z`).
 
-## Prepared release sequence
+## Completed release sequence
 
-Phase 04 approval is effective. P05-01 is authorized. The maintainer reviews each subsequent task before it begins.
+The table below records the planned work and acceptance decisions. All seven Phase 05 tasks are approved and complete; the task-by-task sequence is retained as a historical record.
 
 | Task | Scope and dependencies | Evidence and acceptance | Maintainer decision |
 |---|---|---|---|
@@ -33,9 +33,9 @@ Phase 04 approval is effective. P05-01 is authorized. The maintainer reviews eac
 
 The [preliminary engineering audit](../audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md) preserves the original WCAG 2.1 SC 2.2.1 failure, and [ADR-0007](../decisions/ADR-0007-owner-idle-session-extension.md) covers session timing remediation. Preserved candidate-bound human functional checks (`M1`–`M3` `198/198` + `F03` on `4a37c5a`; `M4` `55/55` + `F05a` + `2.3.1` motion audit on `07a2880`; `M5`–`M7` `95/95` + `F06-01`–`F06-03` closures on `191a1a9`; `F05b` fallback `<main>` & multi-tab determinism on `1b72f69`; **`M8` `97/97` across `M8-A`–`M8-H`** on `4786c5d`) combine with standalone M9 verification, **`M9-S1`–`M9-S3`**, maintainer scope Decisions #1–#4, `478/478` PHP tests (`3,430` assertions), `38/38` Chromium Playwright tests, and clean Composer/npm audits on application candidate [`4786c5dea01e846f18c4c6eec8d4b7d2c505b6da`](https://github.com/ayjed/SitePulse/commit/4786c5dea01e846f18c4c6eec8d4b7d2c505b6da) and reviewed documentation `ee6f726b5de9bada1fc0c5d4f6240d4abade49c1` (pre-merge CI [49035663183](https://github.com/ayjed/SitePulse/actions/runs/49035663183) `4/4` PASS; merged via PR #24 into `main` `637703b` with post-merge CI [49039133564](https://github.com/ayjed/SitePulse/actions/runs/49039133564) `4/4` PASS). **`F05b` is formally CLOSED** under the approved M9 Narrator basis, and all 50 WCAG 2.1 A/AA criteria are resolved (**`40` accepted under M9 scope / `9 N/A` / `1 Satisfied by note` / `0` unresolved**). On `2026-12-13`, `@ayjed` formally approved `P05-05` and closed this gate under the documented M9 scope and accepted limitations — without claiming independent WCAG certification or broader conformance than the recorded evidence supports, while keeping [accessibility evidence](../audits/P05_05_ACCESSIBILITY_EVIDENCE.md#formal-maintainer-p05-05-gate-approval-2026-12-13-ayjed) and historical baseline expectations ([TEST_PLAN.md](../TEST_PLAN.md#phase-05-accessibility-release-verification), [P05_05_ACCESSIBILITY_PLAN.md](../audits/P05_05_ACCESSIBILITY_PLAN.md)) preserved.
 
-Use the [pre-release audit](../audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md) and [engineering handoff](../audits/P05_ENGINEERING_HANDOFF.md) for the `P05-06` audit evidence, target deployment retests, open governance decisions, and `P05-07` publication sequence.
+The [pre-release audit](../audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md) and [engineering handoff](../audits/P05_ENGINEERING_HANDOFF.md) preserve the `P05-06` audit evidence, target deployment retests, and `P05-07` publication record. These are historical records; Phase 05 is complete.
 
-[ADR-0005](../decisions/ADR-0005-phase-03-accessibility-release-gate.md) records the maintainer's amendment and its exact deferred scope. Phase 03 conditional functional acceptance took effect through PR #15. FR-7 remains a release requirement.
+[ADR-0005](../decisions/ADR-0005-phase-03-accessibility-release-gate.md) records the maintainer's amendment and its exact deferred scope. Phase 03 conditional functional acceptance took effect through PR #15. FR-7 was addressed by the approved P05-05 gate under its documented M9 scope and accepted limitations; no independent WCAG certification or broader conformance is claimed.
 
 Gate closure checklist (satisfied under approved M9 scope and accepted limitations, `2026-12-13`):
 

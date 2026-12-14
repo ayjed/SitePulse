@@ -2,7 +2,7 @@
 
 ## Reporting Status
 
-SitePulse is currently in pre-release development (**Phase 05 — IN PROGRESS**; no tagged release has been published yet).
+SitePulse's first public release, [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0), was published on `2026-12-14`; Phase 05 is complete.
 
 - **Private vulnerability reporting status:** As of `2026-11-28`, GitHub Private Vulnerability Reporting is **enabled** on this repository (`https://github.com/ayjed/SitePulse/security/advisories/new`).
 - **How to report a security vulnerability privately:** Open a confidential advisory report via [GitHub Private Vulnerability Reporting](https://github.com/ayjed/SitePulse/security/advisories/new) (or navigate to the repository **Security** tab -> **Advisories** -> **Report a vulnerability**). No separate security contact email address or bug bounty program is published.
@@ -13,11 +13,12 @@ Please share affected version or commit, reproduction steps, impact assessment, 
 
 ## Supported Versions
 
-Only the active development branch (`main`) receives security fixes during Phase 05 pre-release preparation. No released version (`v0.1.0` or later) has been published yet.
+Security fixes target the active development branch (`main`). No backports or guaranteed security-update periods are promised for released versions.
 
 | Version | Supported for Security Updates |
 |---|---|
-| `main` (unreleased) | Active development fixes |
+| `main` (active development) | Security fixes target this branch |
+| `v0.1.0` | No guaranteed support period; backports are not promised |
 | `< 0.1.0` / prior dev states | Not supported |
 
 ## Disclosure & Scope Expectations

@@ -10,7 +10,7 @@ Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracki
 ![SQLite WAL & MySQL 8.0](https://img.shields.io/badge/Database-SQLite%20WAL%20%7C%20MySQL%208.0-0f172a.svg)
 
 > [!NOTE]
-> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`6/7` / `85.7%` tasks approved (`P05-01`–`P05-06`); no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate (`2026-12-13`, under documented M9 Edge/Narrator/Chromium scope) and `P05-06` release candidate verification (`2026-12-14`, recorded on [PR #27](https://github.com/ayjed/SitePulse/pull/27) awaiting merge into `main`) are approved ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [release audit](docs/audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md#formal-maintainer-p05-06-approval-2026-12-14-ayjed)); `P05-07` (`v0.1.0` release publication) has `NOT STARTED`.
+> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`6/7` / `85.7%` tasks approved (`P05-01`–`P05-06`), with `P05-07` `v0.1.0` release preparation **IN PROGRESS**; no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate (`2026-12-13`, under documented M9 Edge/Narrator/Chromium scope) and `P05-06` release candidate verification (`2026-12-14`, merged into `main` via [PR #27](https://github.com/ayjed/SitePulse/pull/27)) are approved ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [release audit](docs/audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md#formal-maintainer-p05-06-approval-2026-12-14-ayjed)).
 
 ![SitePulse desktop dashboard showing synthetic monitor summary cards, statuses, and latencies](docs/images/dashboard-desktop.png)
 
@@ -30,6 +30,47 @@ Running uptime checks for your own sites and APIs should not require complex tel
 - **Consecutive-failure incident lifecycle & outage alerts:** Suppresses single-probe flapping (`Operational` -> `Degraded` -> `Operational`), opens one active incident after two consecutive failures (`Down`), resolves on two consecutive successes, and queues outage/recovery emails when `SITEPULSE_ALERTS_ENABLED=true`.
 - **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes, displays certificate status (`Valid`, `Expiring soon`, `Expired`), expiration timestamp, and verification timestamp on monitor detail pages, and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`).
 - **Responsive light & dark themes:** Server-rendered Blade + Livewire 4 + Tailwind CSS v4 adapting automatically to system light and dark preferences.
+
+## Installing from a Release
+
+Once `v0.1.0` is tagged and published on GitHub Releases, two download formats will be provided alongside `SHA256SUMS`:
+
+- **Production bundle (`sitepulse-v0.1.0.tar.gz`) — Recommended for deployment hosts:** Contains application source, locked `--no-dev` Composer `vendor/` dependencies, pre-built `public/build/` Vite assets (`Inter` and `Roboto Mono` bundled locally), `LICENSE`, and `THIRD_PARTY_NOTICES.md`. Composer and Node.js are **not** required on the runtime host (running `composer check-platform-reqs --no-dev --lock` requires Composer `2.7+` if checked manually), while PHP `8.3` or `8.4` and the required PHP extensions listed below remain mandatory.
+- **GitHub source archives (`Source code (tar.gz)` / `.zip`):** Mirrors the repository tree without `vendor/` or `public/build/`. Requires PHP `8.3`/`8.4`, Composer `2.7+`, and Node.js `^20.19.0 || >=22.12.0` (`composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`) on the build host.
+
+### 1. Verify `SHA256SUMS` and Extract Safely
+
+Download the chosen archive and `SHA256SUMS` into the same directory and verify the cryptographic digest before extracting (`SHA256SUMS` provides file integrity verification, not independent publisher authentication):
+
+```bash
+# Linux (coreutils):
+sha256sum --strict -c SHA256SUMS
+# macOS:
+shasum -a 256 -c SHA256SUMS
+# Windows PowerShell:
+# (Get-FileHash .\sitepulse-v0.1.0.tar.gz -Algorithm SHA256).Hash.ToLowerInvariant()
+```
+
+Extract cleanly into a target application directory outside unrelated public web directories (example: `/var/www/sitepulse`):
+
+```bash
+sudo mkdir -p /var/www/sitepulse
+tar -xzf sitepulse-v0.1.0.tar.gz -C /var/www/sitepulse --strip-components=1
+cd /var/www/sitepulse
+composer check-platform-reqs --no-dev --lock   # optional if Composer 2.7+ is installed
+```
+
+### 2. Configure `.env`, Database, Owner Account, Cron & Alerts
+
+1. **Create `.env` and lock directory permissions:** Copy `.env.example` to `.env`, configure `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://status.example.com`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, and your database driver (`DB_CONNECTION=sqlite` default or `mysql` for MySQL `8.0`). Ensure `storage/framework/session-locks/` exists on a local filesystem supporting OS `flock` (`chmod 0600 .env`, `chmod 0700 storage/framework/session-locks`).
+2. **Generate `APP_KEY` once and initialize storage:** Run `php artisan key:generate --force` (keep an encrypted offline backup of `APP_KEY`), create `database/database.sqlite` if using SQLite, run `php artisan migrate --force --no-interaction`, and provision your single owner account via stdin (`12–72` characters):
+   ```bash
+   php artisan sitepulse:create-owner --name="Site Owner" --email="owner@example.com" --password-stdin
+   ```
+3. **Point web server root to `public/` and warm Laravel caches:** Configure Nginx/Apache DocumentRoot strictly to `<app-root>/public` with HTTPS termination, then run `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache`.
+4. **Configure 1-minute scheduler and authenticated SMTP alerts:** Install `* * * * * /usr/bin/php /var/www/sitepulse/artisan schedule:run >> /dev/null 2>&1` under a permissions-aligned cron user, configure `MAIL_MAILER=smtp` with `MAIL_SCHEME=smtps` (or `MAIL_SCHEME=smtp` + `MAIL_REQUIRE_TLS=true`), verify `/up`, `/login`, and backups, and explicitly set `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` to `true` before rebuilding `config:cache` and reloading OPcache workers.
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for the full production hardening checklist and verified versus unverified hosting limitations (commercial shared hosts and MariaDB remain untested; multi-host deployments and network-filesystem session locks are unsupported).
 
 ## Quick Start (Local Development)
 
@@ -140,7 +181,7 @@ Review the full operator runbook and hosting constraints before any deployment o
 
 - **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
 - **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
-- **Known pre-release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` is approved (`2026-12-14`) on candidate branch PR #27 awaiting merge; `P05-07` (`v0.1.0` publication) has `NOT STARTED`; MariaDB and commercial shared hosting are unverified; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+- **Known pre-release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` is approved and integrated into `main` via [PR #27](https://github.com/ayjed/SitePulse/pull/27); `P05-07` (`v0.1.0` release preparation) is `IN PROGRESS` with tag/release publication pending separate maintainer authorization; MariaDB and commercial shared hosting are unverified; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
 
 ## Contributing & Governance
 

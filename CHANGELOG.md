@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-- Ongoing changes after `v0.1.0` preparation will be documented here.
+- Changes after `v0.1.0` will be documented here.
 
-## [0.1.0]
+## [0.1.0] - 2026-12-14
 
 ### Added
 - **Foundation & Single-Owner Authentication:** Laravel 13 (`^13.0`) on PHP `8.3`–`8.4` locked on Symfony `7.4` LTS, idempotent `EnvironmentSetup::prepare()`, CLI-only owner provisioning (`php artisan sitepulse:create-owner --password-stdin`) with zero seeded default accounts, session rotation, CSRF protection, `5`/minute login IP rate limiting, restrictive response headers (`no-store`, strict CSP, `DENY`, `nosniff`), and GitHub Actions CI (`PHP 8.3`/`8.4` SQLite WAL, `MySQL 8.0`, Playwright Chromium).
@@ -22,3 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Hosting verification scope:** Automated CI verifies Ubuntu Linux (`PHP 8.3`/`8.4`, SQLite WAL, `nginx+php-cgi`, Docker `MySQL 8.0.46`); commercial VPS/shared hosts (cPanel/CloudLinux/Plesk), production Apache setups, live 1-minute OS cron, and MariaDB remain unverified on live providers ([HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md)). Multi-host deployments and network-filesystem session locking are unsupported.
 - **Windows workstation caveat:** Unsigned `windows.php.net` PHP DLLs (`php_pdo_sqlite.dll`, `php_openssl.dll`, `php_fileinfo.dll`) can be blocked on Windows hosts enforcing Smart App Control (`CodeIntegrity 3033`/`3077`/`3118`); use Linux, WSL2 Ubuntu, Docker Linux containers, or a trusted code-signed runtime.
 - **Operational defaults & boundaries:** `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` default to `false`; default raw check retention is `30` days (`68.92 MiB` empirical 1-minute 10-monitor SQLite WAL storage variance accepted in Phase 02); synchronous OS `dns_get_record()` lookups can exceed monotonic scheduling deadlines; retried ambiguous SMTP acknowledgements can produce duplicate provider acceptance; retained monitoring `User-Agent` stays `SitePulse/1.0 (+https://github.com/ayjed/SitePulse)`.
+
+[Unreleased]: https://github.com/ayjed/SitePulse/compare/v0.1.0...main
+[0.1.0]: https://github.com/ayjed/SitePulse/releases/tag/v0.1.0

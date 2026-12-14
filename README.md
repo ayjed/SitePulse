@@ -10,7 +10,7 @@ Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracki
 ![SQLite WAL & MySQL 8.0](https://img.shields.io/badge/Database-SQLite%20WAL%20%7C%20MySQL%208.0-0f172a.svg)
 
 > [!NOTE]
-> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`6/7` / `85.7%` tasks approved (`P05-01`–`P05-06`), with `P05-07` `v0.1.0` release preparation **IN PROGRESS**; no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate (`2026-12-13`, under documented M9 Edge/Narrator/Chromium scope) and `P05-06` release candidate verification (`2026-12-14`, merged into `main` via [PR #27](https://github.com/ayjed/SitePulse/pull/27)) are approved ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [release audit](docs/audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md#formal-maintainer-p05-06-approval-2026-12-14-ayjed)).
+> **Current release:** [**SitePulse v0.1.0**](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) (`2026-12-14`) — **Phase 05 Complete** (`7/7` tasks). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. See [accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) (`2026-12-13`, documented M9 Edge/Narrator/Chromium scope) and [release closure evidence](docs/audits/P05_ENGINEERING_HANDOFF.md#official-v010-publication-and-p05-07-closure-2026-12-14).
 
 ![SitePulse desktop dashboard showing synthetic monitor summary cards, statuses, and latencies](docs/images/dashboard-desktop.png)
 
@@ -33,7 +33,7 @@ Running uptime checks for your own sites and APIs should not require complex tel
 
 ## Installing from a Release
 
-Once `v0.1.0` is tagged and published on GitHub Releases, two download formats will be provided alongside `SHA256SUMS`:
+Download [**SitePulse v0.1.0**](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) from GitHub Releases. Two download formats are provided alongside `SHA256SUMS`:
 
 - **Production bundle (`sitepulse-v0.1.0.tar.gz`) — Recommended for deployment hosts:** Contains application source, locked `--no-dev` Composer `vendor/` dependencies, pre-built `public/build/` Vite assets (`Inter` and `Roboto Mono` bundled locally), `LICENSE`, and `THIRD_PARTY_NOTICES.md`. Composer and Node.js are **not** required on the runtime host (running `composer check-platform-reqs --no-dev --lock` requires Composer `2.7+` if checked manually), while PHP `8.3` or `8.4` and the required PHP extensions listed below remain mandatory.
 - **GitHub source archives (`Source code (tar.gz)` / `.zip`):** Mirrors the repository tree without `vendor/` or `public/build/`. Requires PHP `8.3`/`8.4`, Composer `2.7+`, and Node.js `^20.19.0 || >=22.12.0` (`composer install --no-dev --optimize-autoloader`, `npm ci && npm run build`) on the build host.
@@ -181,14 +181,14 @@ Review the full operator runbook and hosting constraints before any deployment o
 
 - **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
 - **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
-- **Known pre-release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` is approved and integrated into `main` via [PR #27](https://github.com/ayjed/SitePulse/pull/27); `P05-07` (`v0.1.0` release preparation) is `IN PROGRESS` with tag/release publication pending separate maintainer authorization; MariaDB and commercial shared hosting are unverified; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+- **Known release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` and `P05-07` (`v0.1.0` published `2026-12-14`) are complete under preserved hosting limitations; MariaDB, commercial shared hosting, live external cron, and multi-host deployments are unverified or unsupported; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
 
 ## Contributing & Governance
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development prerequisites, Pint formatting, Pest/browser tests, and PR guidelines
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards and [dedicated private conduct reporting](CODE_OF_CONDUCT.md#private-conduct-reporting) (`@ayjed`)
 - [SUPPORT.md](SUPPORT.md) — troubleshooting channels and sensitive data warnings
-- [CHANGELOG.md](CHANGELOG.md) — pre-release history
+- [CHANGELOG.md](CHANGELOG.md) — release changelog and version history
 - [PROJECT_RULES.md](PROJECT_RULES.md) · [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md) · [docs/phases/PHASE_05_RELEASE.md](docs/phases/PHASE_05_RELEASE.md)
 
 ## Sponsorship

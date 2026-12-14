@@ -9,6 +9,22 @@ Review the existing project documentation first:
 - **Production deployment, caching, backups, scheduler & SMTP runbook:** [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - **Server, extension, cron & hosting constraints:** [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md)
 
+## Information to Include in a Support Request
+
+To help maintainers reproduce and diagnose an issue, include the following information where applicable:
+
+- SitePulse release version or Git commit SHA.
+- Operating system, PHP version, and database engine.
+- Installation method: production release bundle or source installation.
+- Steps to reproduce the problem.
+- Expected behaviour and actual behaviour.
+- Relevant error messages or redacted log excerpts.
+- Whether the issue persists after reviewing the documented configuration.
+
+For monitoring or notification issues, also indicate whether scheduled checks and notification dispatch are enabled and whether the scheduler is running.
+
+Use synthetic example URLs when possible. Never include credentials, private endpoint URLs, authentication tokens, or unredacted environment files in public support requests.
+
 ## Where to Direct Requests
 
 | Topic | Channel / Action |

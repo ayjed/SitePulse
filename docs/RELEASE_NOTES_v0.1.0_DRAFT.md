@@ -1,4 +1,6 @@
-# SitePulse v0.1.0
+# SitePulse v0.1.0 — Technical Release Notes
+
+> These are the final technical release notes for the official `v0.1.0` release, published on `2026-12-14`. The legacy `_DRAFT` filename is retained to preserve existing release-note and historical audit links.
 
 SitePulse `v0.1.0` is a lightweight, self-hosted, single-owner HTTP and HTTPS website monitoring application built with Laravel 13, Livewire 4, and Tailwind CSS v4. It runs on compatible PHP infrastructure with SQLite (WAL) or MySQL 8.0 and a standard one-minute system cron scheduler.
 
@@ -20,10 +22,10 @@ SitePulse `v0.1.0` is a lightweight, self-hosted, single-owner HTTP and HTTPS we
 
 ## Distribution, Installation & Upgrade Guidance
 
-- **Distribution assets:**
-  1. `sitepulse-v0.1.0.tar.gz` — production bundle containing clean source, `--no-dev` Composer dependencies, compiled Vite assets (`public/build/`), `LICENSE`, `CHANGELOG.md`, and `THIRD_PARTY_NOTICES.md`.
-  2. GitHub-generated source archives (`Source code (tar.gz)` and `.zip`).
-  3. `SHA256SUMS` — single-entry cryptographic SHA-256 digest file for `sitepulse-v0.1.0.tar.gz` (`sha256sum --strict -c SHA256SUMS`; SHA-256 checksums verify download integrity rather than independent publisher authentication).
+- **Published distribution assets:**
+  1. [`sitepulse-v0.1.0.tar.gz`](https://github.com/ayjed/SitePulse/releases/download/v0.1.0/sitepulse-v0.1.0.tar.gz) — production bundle containing clean source, `--no-dev` Composer dependencies, compiled Vite assets (`public/build/`), `LICENSE`, `CHANGELOG.md`, and `THIRD_PARTY_NOTICES.md`.
+  2. GitHub-generated source archives (`Source code (tar.gz)` and `.zip`), available from the [v0.1.0 release page](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0).
+  3. [`SHA256SUMS`](https://github.com/ayjed/SitePulse/releases/download/v0.1.0/SHA256SUMS) — single-entry cryptographic SHA-256 digest file for the production bundle (`sha256sum --strict -c SHA256SUMS`; SHA-256 checksums verify download integrity rather than independent publisher authentication).
 - **Quick install & verification:** Verify `SHA256SUMS`, extract cleanly, copy `.env.example` to `.env` with `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...`, `SESSION_SECURE_COOKIE=true`, generate `APP_KEY` once, run `php artisan migrate --force`, provision the owner account with `php artisan sitepulse:create-owner --password-stdin` (minimum 12-character password; database seeding creates zero users), cache config/routes/views/events, and explicitly enable `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` only after verifying database, backups, cron, and SMTP TLS. Full steps: [README.md](../README.md#installing-from-a-release) and [DEPLOYMENT.md](DEPLOYMENT.md#14-production-release-packaging-p05-07-target-format).
 - **Upgrade notes:** `v0.1.0` is the first tagged version. Operators upgrading from an earlier pre-release checkout prior to idle-session timing ([ADR-0007](decisions/ADR-0007-owner-idle-session-extension.md)) must run `php artisan migrate --force`, rebuild configuration caches (`php artisan optimize:clear` then `config:cache`/`route:cache`/`view:cache`/`event:cache`), reload or drain OPcache-active PHP workers, and require existing owner sessions to sign in again.
 

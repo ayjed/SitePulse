@@ -236,7 +236,7 @@ Run `php artisan config:cache` and reload or drain active PHP web workers after 
 - **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
 - Drain workers and clear copied session state on rollback before resuming service. Verify fresh owner sign-in against the rolled-back code and assets.
 
-During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#p05-06-final-release-candidate-audit)
+The P05-06 release-candidate audit is complete. Its session-specific checks and remaining evidence gaps are recorded in the [P05-06 engineering handoff](audits/P05_ENGINEERING_HANDOFF.md#p05-06-final-release-candidate-audit). Validate deployment topology and hosting constraints for each target environment; the audit does not establish compatibility with untested production hosts (see [Section 13](#13-verified-versus-unverified-hosting-environments)).
 
 ---
 
@@ -265,20 +265,21 @@ During formal P05-06, repeat the session-specific checks on the approved deploym
 
 ---
 
-## 14. Production Release Packaging (`P05-07` Target Format)
+<a id="14-production-release-packaging-p05-07-target-format"></a>
+## 14. Production Release Packaging (`v0.1.0`)
 
-SitePulse `v0.1.0` distributes **both** GitHub-generated source archives and a pre-built production bundle alongside `SHA256SUMS` built from tag [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) (`ba8d11b429f4be16e829bef1d8ee07dfcf4bd924`):
+SitePulse `v0.1.0` is published. The official release distributes **both** GitHub-generated source archives and a pre-built production bundle alongside `SHA256SUMS`, built from tag [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) (`ba8d11b429f4be16e829bef1d8ee07dfcf4bd924):
 
 - **Choosing a distribution format (for operators):**
   - **`sitepulse-v0.1.0.tar.gz` (Pre-built production bundle):** Recommended for deployment hosts lacking Node.js or Composer. Includes clean application source, locked `--no-dev` Composer `vendor/` dependencies, pre-built Vite `public/build/` assets, `LICENSE`, and `THIRD_PARTY_NOTICES.md`. Target hosts still require `PHP 8.3` or `8.4`, the extensions in [Section 1](#1-predeployment-checklist), `.env` setup, migrations, and CLI owner onboarding.
   - **GitHub-generated source archives (`.tar.gz` / `.zip`):** Exports tracked repository files only; building from a source archive requires PHP, Composer `2.7+`, and Node.js `^20.19.0 || >=22.12.0` (`composer install --no-dev --optimize-autoloader`, `npm ci --no-fund`, `npm run build`).
-- **Expected release assets:**
-  1. GitHub-generated source archives (`.tar.gz` and `.zip` attached to the release tag)
-  2. `sitepulse-v0.1.0.tar.gz` — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), [`CHANGELOG.md`](../CHANGELOG.md), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
-  3. `SHA256SUMS` — single-entry manifest covering `sitepulse-v0.1.0.tar.gz` (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67); SHA-256 digests provide file integrity verification rather than independent publisher authentication)
+- **Published release assets:**
+  1. GitHub-generated source archives (`.tar.gz` and `.zip`), available from the [release page](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0).
+  2. [`sitepulse-v0.1.0.tar.gz`](https://github.com/ayjed/SitePulse/releases/download/v0.1.0/sitepulse-v0.1.0.tar.gz) — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), [`CHANGELOG.md`](../CHANGELOG.md), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). SHA-256: `2db491ebfd679fd4a41b4dfaa0e7c11b9ceb5535dfdf35eb8240937cd9b8fdef`.
+  3. [`SHA256SUMS`](https://github.com/ayjed/SitePulse/releases/download/v0.1.0/SHA256SUMS) — single-entry manifest covering the production bundle (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67); SHA-256 digests provide file-integrity verification, not independent publisher authentication).
 
 > [!IMPORTANT]
-> Any bundle built prior to formal `v0.1.0` tagging and publication authorization is strictly a **non-release rehearsal artifact** (pass `--non-release` to `scripts/package-release.sh` and do **not** tag `v0.1.0` or publish rehearsal tarballs). Final public release assets must be rebuilt directly from the exact approved release commit on `main` after `P05-07` PR integration.
+> The official `v0.1.0` release is already published; use its uploaded assets linked above. Bundles built with `--non-release` are rehearsal artifacts, not published release assets. The build and verification procedures below document reproducibility and must not be used to replace or republish the existing tag or assets.
 
 ### Mandatory Inclusions and Exclusions
 
@@ -290,9 +291,9 @@ The production bundle MUST include required application source, `.env.example`, 
 - `node_modules/`, `public/hot`, and Composer development-only dependencies (`pestphp/*`, `phpunit/*`, `mockery/*`, `fakerphp/*`, `laravel/pint`, `laravel/pail`, `nunomaduro/collision`)
 - Git internals (`.git/`), `.phpunit.cache/`, `coverage/`, browser test traces (`playwright-report/`, `test-results/`, `storage/app/private/browser-*`), hardlinks, special files, symlinks outside relative `vendor/bin/*`, duplicate normalized archive paths, and private fixture data
 
-### Automated Build and Verification Procedure
+### Reproducible Build and Verification Procedure
 
-Use [`scripts/package-release.sh`](../scripts/package-release.sh) (which validates paths safely before creating directories, strips inherited host env overrides, runs `git archive` + `--no-dev` Composer + `rm -f storage/framework/views/*.php` + `npm run build` in an exclusive `0700` `mktemp -d` workspace, writes verified artifacts atomically via `O_EXCL` only on success without overwriting user files, and invokes [`scripts/verify-release-archive.sh`](../scripts/verify-release-archive.sh) for structured `python3` `tarfile` inspection and single-entry `SHA256SUMS` validation):
+Use [`scripts/package-release.sh`](../scripts/package-release.sh) to reproduce and verify a release bundle (it validates paths safely before creating directories, strips inherited host env overrides, runs `git archive` + `--no-dev` Composer + `rm -f storage/framework/views/*.php` + `npm run build` in an exclusive `0700` `mktemp -d` workspace, writes verified artifacts atomically via `O_EXCL` only on success without overwriting user files, and invokes [`scripts/verify-release-archive.sh`](../scripts/verify-release-archive.sh) for structured `python3` `tarfile` inspection and single-entry `SHA256SUMS` validation):
 
 ```bash
 # Rehearsal build on preparation branch (outputs labeled *-rehearsal-nonrelease.tar.gz):
@@ -330,7 +331,7 @@ tar --sort=name --mtime="$(git show -s --format=%cI HEAD)" --owner=0 --group=0 -
 
 ## 15. Release Checksum & Clean Extraction Verification (Steps 6–7)
 
-Before publishing final release assets (and for operators installing from a published release):
+For operators installing from the published release, or when verifying a future release candidate:
 
 ```bash
 # 6. Verify SHA-256 checksums across the published production archive (integrity verification, not publisher authentication) and run full archive hygiene validation:

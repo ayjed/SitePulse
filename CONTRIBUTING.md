@@ -85,7 +85,7 @@ Run applicable suites before pushing:
   npm run build
   npm run test:browser
   ```
-  Note: Automated Chromium and `axe-core` checks must stay green; full manual WCAG 2.1 AA release-gate verification remains tracked in [docs/phases/PHASE_05_RELEASE.md](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate).
+  Note: Automated Chromium and `axe-core` checks must stay green. The P05-05 accessibility release gate is closed under the maintainer-approved M9 assessment scope and documented limitations; this does not represent independent WCAG certification or broader conformance. See [the gate record](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate).
 
 ---
 

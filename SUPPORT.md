@@ -1,6 +1,6 @@
 # Support & Troubleshooting Guide
 
-SitePulse is an independently maintained open-source project currently in **Phase 05 pre-release preparation**. Support is provided on a best-effort basis without commercial SLA guarantees.
+SitePulse is an independently maintained open-source project. Its first public release, [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0), was published on `2026-12-14`, and Phase 05 is complete. Support is provided on a best-effort basis without commercial SLA guarantees.
 
 ## Before Opening an Issue
 

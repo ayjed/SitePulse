@@ -275,7 +275,7 @@ When authorized by the maintainer to publish `v0.1.0`, SitePulse distributes **b
 - **Expected release assets:**
   1. GitHub-generated source archives (`.tar.gz` and `.zip` attached to the release tag)
   2. `sitepulse-v0.1.0.tar.gz` — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), [`CHANGELOG.md`](../CHANGELOG.md), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
-  3. `SHA256SUMS` covering manually published release assets (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67))
+  3. `SHA256SUMS` — single-entry manifest covering `sitepulse-v0.1.0.tar.gz` (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67); SHA-256 digests provide file integrity verification rather than independent publisher authentication)
 
 > [!IMPORTANT]
 > Any bundle built prior to formal `v0.1.0` tagging and publication authorization is strictly a **non-release rehearsal artifact** (pass `--non-release` to `scripts/package-release.sh` and do **not** tag `v0.1.0` or publish rehearsal tarballs). Final public release assets must be rebuilt directly from the exact approved release commit on `main` after `P05-07` PR integration.
@@ -283,16 +283,16 @@ When authorized by the maintainer to publish `v0.1.0`, SitePulse distributes **b
 ### Mandatory Inclusions and Exclusions
 
 The production bundle MUST include required application source, `.env.example`, runtime `--no-dev` `vendor/`, compiled `public/build/` assets, installation documentation, `LICENSE`, `CHANGELOG.md`, and `THIRD_PARTY_NOTICES.md`, and MUST exclude:
-- `.env` files, credentials, `auth.json`, `storage/*.key`, and `APP_KEY` values (retain `.env.example` only)
+- `.env` files, credentials, `auth.json`, `storage/*.key`, `*.pem`/`*.p12`/`*.pfx` keys, and `APP_KEY` values (retain `.env.example` only)
 - Development databases (`*.sqlite*`)
-- Session files (`storage/framework/sessions/*`), `storage/framework/session-locks/`, runtime cache/testing data, and runtime logs (`storage/logs/*.log`)
+- Session files (`storage/framework/sessions/*`), `storage/framework/session-locks/`, Laravel maintenance files (`storage/framework/down`, `storage/framework/maintenance.php`), runtime cache/testing data, and runtime logs (`storage/logs/*.log`)
 - Build-host Laravel cache files (`bootstrap/cache/*.php` and stale `storage/framework/views/*.php`)
 - `node_modules/`, `public/hot`, and Composer development-only dependencies (`pestphp/*`, `phpunit/*`, `mockery/*`, `fakerphp/*`, `laravel/pint`, `laravel/pail`, `nunomaduro/collision`)
-- Git internals (`.git/`), `.phpunit.cache/`, `coverage/`, browser test traces (`playwright-report/`, `test-results/`, `storage/app/private/browser-*`), and private fixture data
+- Git internals (`.git/`), `.phpunit.cache/`, `coverage/`, browser test traces (`playwright-report/`, `test-results/`, `storage/app/private/browser-*`), hardlinks, special files, symlinks outside relative `vendor/bin/*`, duplicate normalized archive paths, and private fixture data
 
 ### Automated Build and Verification Procedure
 
-Use [`scripts/package-release.sh`](../scripts/package-release.sh) (which enforces a clean `git archive` export, the approved `--no-dev` / `rm -f storage/framework/views/*.php` / `npm run build` order, runtime/cache cleanup, deterministic archiving without symlink-corrupting `--transform` patterns, `SHA256SUMS` generation, and automatic execution of [`scripts/verify-release-archive.sh`](../scripts/verify-release-archive.sh)):
+Use [`scripts/package-release.sh`](../scripts/package-release.sh) (which validates paths safely before creating directories, strips inherited host env overrides, runs `git archive` + `--no-dev` Composer + `rm -f storage/framework/views/*.php` + `npm run build` in an exclusive `0700` `mktemp -d` workspace, writes verified artifacts atomically via `O_EXCL` only on success without overwriting user files, and invokes [`scripts/verify-release-archive.sh`](../scripts/verify-release-archive.sh) for structured `python3` `tarfile` inspection and single-entry `SHA256SUMS` validation):
 
 ```bash
 # Rehearsal build on preparation branch (outputs labeled *-rehearsal-nonrelease.tar.gz):
@@ -333,8 +333,8 @@ tar --sort=name --mtime="$(git show -s --format=%cI HEAD)" --owner=0 --group=0 -
 Before publishing final release assets (and for operators installing from a published release):
 
 ```bash
-# 6. Verify SHA-256 checksums across manually published release assets (and run full hygiene verification on build hosts):
-sha256sum -c SHA256SUMS
+# 6. Verify SHA-256 checksums across the published production archive (integrity verification, not publisher authentication) and run full archive hygiene validation:
+sha256sum --strict -c SHA256SUMS
 # ./scripts/verify-release-archive.sh --archive sitepulse-v0.1.0.tar.gz --checksums SHA256SUMS --expected-prefix sitepulse-v0.1.0
 
 # 7. Extract safely into a clean deployment or verification directory and verify compatibility & setup:
@@ -357,4 +357,4 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache &&
 
 Configure Nginx/Apache DocumentRoot to `<app-root>/public`, configure the 1-minute `schedule:run` cron and `MAIL_MAILER=smtp` TLS relay per [Sections 3–10](#3-web-server-configuration-requirements), verify `/up`, `/login`, owner authentication, and backups, and only then opt in to `SITEPULSE_*_ENABLED=true`. After verifying on a disposable test instance, remove `/tmp/sitepulse-verify` so no rehearsal artifacts linger.
 
-Under `P05-07` (`release/v0.1.0-preparation`, source commit `92d447561a9d886465ea2396e929a6a1d1f3e93e`), `./scripts/package-release.sh --version v0.1.0 --commit HEAD --non-release` built a clean non-release rehearsal tarball (`sitepulse-v0.1.0-rehearsal-nonrelease.tar.gz`, `8,278` members, `10,158,124` bytes, SHA-256 `7eddcc7dee8b1130abb3320c4ad19afeee2c2165836675c0ad7b36786c82b77b`), verified zero broken `vendor/bin/*` symlinks, passed `composer check-platform-reqs --no-dev --lock`, verified `APP_ENV=production`/`APP_DEBUG=false`/`SESSION_SECURE_COOKIE=true` with all four opt-in flags `false`, and passed HTTP `200` `/up`, guest `302 -> /login`, HTTP `200` `/login` with self-hosted built CSS/JS (`app-dq3h5v1A.css` / `app-O4mCXg0L.js`), and authenticated owner `/dashboard` (`200`), preserving the same hosting limitations in [Section 13](#13-verified-versus-unverified-hosting-environments).
+Under `P05-07` (`release/v0.1.0-preparation`, source commit `62634f573fae23cf8ad920aefd82b3179bae049b` after security hardening commits `347fce4` / `4dd0da6` / `bd6fd52`), `./scripts/package-release.sh --version v0.1.0 --commit HEAD --non-release` built a fresh non-release rehearsal tarball (`sitepulse-v0.1.0-rehearsal-nonrelease.tar.gz`, `8,278` members, `10,169,742` bytes, SHA-256 `74cddd8d030e88e9a46dd618303b68318e23ff595d077661d48c6641117f075c`) into an exclusive `0700` `mktemp -d` output directory, passed strict single-entry `SHA256SUMS` & structured `tarfile` inspection, verified zero broken `vendor/bin/*` symlinks, passed `composer check-platform-reqs --no-dev --lock`, verified `APP_ENV=production`/`APP_DEBUG=false`/`SESSION_SECURE_COOKIE=true` with all four opt-in flags `false`, and passed HTTP `200` `/up`, guest `302 -> /login`, HTTP `200` `/login` with self-hosted built CSS/JS (`app-dq3h5v1A.css` / `app-O4mCXg0L.js`), and authenticated owner `/dashboard` (`200`), preserving the hosting limitations in [Section 13](#13-verified-versus-unverified-hosting-environments).

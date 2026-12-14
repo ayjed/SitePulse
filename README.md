@@ -82,6 +82,16 @@ php artisan schedule:run
 
 If you see a stale configuration cache notice, inspect your active environment and run `php artisan config:clear` before testing. Automated check execution (`SITEPULSE_SCHEDULED_CHECKS_ENABLED`), alert queueing (`SITEPULSE_ALERTS_ENABLED`), scheduled notification dispatch (`SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`), and retention pruning (`SITEPULSE_PRUNE_CHECKS_ENABLED`) remain **disabled (`false`) by default** in `.env.example`.
 
+### Understanding Monitoring Results
+
+SitePulse reports observed-check uptime based on recorded monitoring results, rather than continuous availability.
+
+- A successful check confirms that the monitored endpoint responded successfully at the time of the probe.
+- Periods without recorded checks should not be interpreted as confirmed uptime.
+- Paused monitors and interruptions to the scheduler can result in gaps in monitoring coverage.
+
+For reliable monitoring, ensure the scheduler is running and scheduled checks are enabled. Refer to the [deployment guide](docs/DEPLOYMENT.md) for configuration instructions.
+
 ## Supported Environments
 
 | Environment / Component | Status | Notes |

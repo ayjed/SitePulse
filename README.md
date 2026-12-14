@@ -10,11 +10,11 @@ Lightweight, self-hosted HTTP/HTTPS website uptime monitoring, TLS expiry tracki
 ![SQLite WAL & MySQL 8.0](https://img.shields.io/badge/Database-SQLite%20WAL%20%7C%20MySQL%208.0-0f172a.svg)
 
 > [!NOTE]
-> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory Phase 05 WCAG 2.1 AA accessibility release gate remains **OPEN** ([Phase 05 release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)).
+> **Pre-release status:** SitePulse is currently in **Phase 05 — IN PROGRESS** (`6/7` / `85.7%` tasks approved (`P05-01`–`P05-06`); no release tag has been published yet). Verified CI targets are Ubuntu Linux with `PHP 8.3`/`8.4`, SQLite (WAL), and `MySQL 8.0`. The mandatory `P05-05` accessibility gate (`2026-12-13`, under documented M9 Edge/Narrator/Chromium scope) and `P05-06` release candidate verification (`2026-12-14`, recorded on [PR #27](https://github.com/ayjed/SitePulse/pull/27) awaiting merge into `main`) are approved ([accessibility evidence](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md) · [release audit](docs/audits/P05_PRE_RELEASE_ENGINEERING_AUDIT.md#formal-maintainer-p05-06-approval-2026-12-14-ayjed)); `P05-07` (`v0.1.0` release publication) has `NOT STARTED`.
 
-![SitePulse desktop dashboard showing synthetic monitor fixture statuses and response times](docs/images/dashboard-desktop.png)
+![SitePulse desktop dashboard showing synthetic monitor summary cards, statuses, and latencies](docs/images/dashboard-desktop.png)
 
-*Desktop owner dashboard rendered with synthetic test-fixture data (`*.acme.example.test`) in an isolated test environment.*
+*Desktop owner dashboard rendered with synthetic test-fixture data (`*.acme.example.test`, `Demo Owner`) in an isolated environment.*
 
 ---
 
@@ -28,7 +28,7 @@ Running uptime checks for your own sites and APIs should not require complex tel
 - **Configurable HTTP/HTTPS monitoring:** Supports `1`, `5`, `10`, `15`, `30`, and `60`-minute intervals, `2–15`-second timeouts, custom expected HTTP status ranges (default `200–299`), pause/resume toggles, and persistent monitor states (`Operational`, `Degraded`, `Down`, `Down · recovering`, `Paused`, `Not checked`).
 - **Observed-check uptime and latency history:** Calculates `24h`, `7d`, and `30d` observed-check uptime, renders an SVG latency trend chart paired with a collapsible HTML data table fallback, and retains `30` days of raw check rows by default (`SITEPULSE_HISTORY_RETENTION_DAYS=30`) alongside permanent incident history.
 - **Consecutive-failure incident lifecycle & outage alerts:** Suppresses single-probe flapping (`Operational` -> `Degraded` -> `Operational`), opens one active incident after two consecutive failures (`Down`), resolves on two consecutive successes, and queues outage/recovery emails when `SITEPULSE_ALERTS_ENABLED=true`.
-- **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`). Note: TLS expiration fields are tracked for alerting and are not currently displayed on the monitor detail UI page.
+- **TLS expiry tracking and warning alerts:** Inspects remote HTTPS peer certificates during probes, displays certificate status (`Valid`, `Expiring soon`, `Expired`), expiration timestamp, and verification timestamp on monitor detail pages, and queues expiry warning alerts within the configured inclusive warning window (`SITEPULSE_TLS_EXPIRY_WARNING_DAYS=14`).
 - **Responsive light & dark themes:** Server-rendered Blade + Livewire 4 + Tailwind CSS v4 adapting automatically to system light and dark preferences.
 
 ## Quick Start (Local Development)
@@ -88,32 +88,32 @@ If you see a stale configuration cache notice, inspect your active environment a
 |---|---|---|
 | **Ubuntu Linux + PHP `8.3` / `8.4` + SQLite (WAL)** | **CI-verified** | Default storage profile with `5000 ms` busy timeout (`ci.yml` + deployment rehearsal). |
 | **Ubuntu Linux + PHP `8.3` + MySQL `8.0`** | **CI-verified** | Verified across migrations, claim locks, and full test suite (`ci.yml`, `MySQL 8.0.46`). |
-| **Chromium Desktop & Mobile UI** | **Automated CI** | Playwright + `@axe-core/playwright` regression checks pass; manual & assistive-technology `FR-7` gate remains open (`P05-05`). |
+| **Chromium, Edge & Narrator UI** | **Gate Approved (M9 Scope)** | Playwright + `@axe-core/playwright` (`38/38`) and maintainer `M1`–`M8` (`445/445`) / `M9-S1`–`M9-S3` checks approved `2026-12-13` under documented scope and accepted limitations (Firefox/NVDA optional; not independent WCAG certification — see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)). |
 | **MariaDB & Commercial Shared Hosting** | **Not verified** | Untested; compatible hosts must permit outbound HTTPS (`curl`), one-minute cron execution, and authenticated SMTP. |
 
 See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server extension and hosting requirements.
 
 ## Additional Screenshots
 
-All screenshots below show genuine headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`), **not** live monitored websites:
+All screenshots below show genuine headless Chromium renders of synthetic fixture data (`*.acme.example.test`, `Demo Owner`) from the current SitePulse interface (**not** live monitored websites):
 
 ### Monitor Detail, Observed Uptime & Latency Trend
-![Synthetic fixture monitor detail view showing observed-check uptime cards, latency chart, and recent check history](docs/images/monitor-detail-uptime-latency.png)
+![Synthetic fixture Marketing Website detail view showing TLS certificate status, 95.83% observed-check uptime, latency chart, check history, and resolved incident](docs/images/monitor-detail-uptime-latency.png)
 
 ### Incident History & Failure Diagnostics
-![Synthetic fixture Webhook Relay monitor showing Down badge, open incident, and timeout check history](docs/images/monitor-incidents-checks.png)
+![Synthetic fixture Webhook Relay monitor showing Down badge, latency outage gaps, 504 timeout checks, and open and resolved incident history](docs/images/monitor-incidents-checks.png)
 
 ### Automatic Dark Theme & Mobile Card Layout
 ![Synthetic fixture desktop dashboard rendered in dark color scheme](docs/images/dashboard-dark.png)
 
-![Synthetic fixture mobile dashboard rendered in stacked card layout](docs/images/dashboard-mobile.png)
+![Synthetic fixture mobile dashboard rendered in stacked card layout at 390px](docs/images/dashboard-mobile.png)
 
 ## Architecture Summary
 
 SitePulse executes owner management via Laravel/Livewire and background monitoring through `php artisan schedule:run`:
 
 1. **Scheduler selection & revision fencing:** Due monitors are claimed atomically (`monitors.revision`) within bounded concurrency (`1–10`, default `5`) and a monotonic run budget (`45s` soft / `50s` hard ceiling).
-2. **Hardened cURL HTTP transport & SSRF guard:** Outbound HTTP/HTTPS checks require PHP's `curl` extension (`CurlHttpTransport`), pinning vetted DNS answers (`CURLOPT_RESOLVE`), verifying connected peer IPs (`CURLINFO_PRIMARY_IP`), blocking private/reserved CIDRs and forbidden schemes/ports (`SEC-01`–`SEC-16`), isolating proxies (`CURLOPT_PROXY => ''`), capping redirects/response size (`512,000` bytes), and validating peer TLS certificates.
+2. **Hardened cURL HTTP transport & SSRF guard:** Outbound HTTP/HTTPS checks require PHP's `curl` extension (`CurlHttpTransport`), identifying via the retained client header `SitePulse/1.0 (+https://github.com/ayjed/SitePulse)` (kept independent of application release version `v0.1.0`), pinning vetted DNS answers (`CURLOPT_RESOLVE`), verifying connected peer IPs (`CURLINFO_PRIMARY_IP`), blocking private/reserved CIDRs and forbidden schemes/ports (`SEC-01`–`SEC-16`), isolating proxies (`CURLOPT_PROXY => ''`), capping redirects/response size (`512,000` bytes), and validating peer TLS certificates.
 3. **Synchronous DNS resolution boundary:** `NativeDnsResolver` performs synchronous OS DNS lookups (`dns_get_record`); while a single slow DNS lookup cannot be preempted mid-call, remaining run budgets are checked between boundaries and every resolved A/AAAA record is vetted before connecting.
 4. **Incident & fenced notification dispatcher:** Outage confirmation opens one unique active incident (`open_monitor_id`), and `sitepulse:dispatch-notifications` dispatches alerts via `MAIL_MAILER=smtp` with per-attempt `claim_token` / `claim_version` fencing.
 
@@ -130,12 +130,12 @@ Review the full operator runbook and hosting constraints before any deployment o
 
 - **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
 - **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
-- **Known pre-release boundaries:** Full manual and assistive-technology WCAG 2.1 AA verification ([Phase 05 accessibility release gate](docs/phases/PHASE_05_RELEASE.md#mandatory-accessibility-release-gate)) remains **OPEN**, MariaDB and commercial shared hosting are unverified, and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+- **Known pre-release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` is approved (`2026-12-14`) on candidate branch PR #27 awaiting merge; `P05-07` (`v0.1.0` publication) has `NOT STARTED`; MariaDB and commercial shared hosting are unverified; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
 
 ## Contributing & Governance
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development prerequisites, Pint formatting, Pest/browser tests, and PR guidelines
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards (moderation under `@ayjed`)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community participation standards and [dedicated private conduct reporting](CODE_OF_CONDUCT.md#private-conduct-reporting) (`@ayjed`)
 - [SUPPORT.md](SUPPORT.md) — troubleshooting channels and sensitive data warnings
 - [CHANGELOG.md](CHANGELOG.md) — pre-release history
 - [PROJECT_RULES.md](PROJECT_RULES.md) · [SITEPULSE_PHASE_TRACKER.md](SITEPULSE_PHASE_TRACKER.md) · [docs/phases/PHASE_05_RELEASE.md](docs/phases/PHASE_05_RELEASE.md)

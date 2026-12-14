@@ -1,6 +1,6 @@
 # Preliminary SitePulse release engineering audit
 
-**Status** Historical `2026-11-28` preliminary baseline preserved immediately below; superseded by formal `P05-05` gate approval (`2026-12-13`, [PR #24](https://github.com/ayjed/SitePulse/pull/24) merged into `main` at `637703b`) and **`P05-06` APPROVED by `@ayjed` (`2026-12-14`)** on candidate branch `audit/phase-05-release-candidate` ([PR #27](https://github.com/ayjed/SitePulse/pull/27), awaiting merge into `main`; `P05-07` `NOT STARTED`; Phase 05 `IN PROGRESS` `6/7` / `85.7%`).
+**Status** Historical `2026-11-28` preliminary baseline preserved immediately below; superseded by formal `P05-05` gate approval (`2026-12-13`, [PR #24](https://github.com/ayjed/SitePulse/pull/24) merged into `main` at `637703b`) and **`P05-06` APPROVED by `@ayjed` (`2026-12-14`)**, subsequently merged into `main` at `7d7043c16d7074607149b0a893f90331c7b641d4` via [PR #27](https://github.com/ayjed/SitePulse/pull/27) (`P05-07` `IN PROGRESS` on `release/v0.1.0-preparation`; Phase 05 `IN PROGRESS` `6/7` / `85.7%`).
 
 **Historical 2026-11-28 preliminary recommendation (superseded below):** GO for technical review and manual verification preparation. NO-GO for closing the gate, approving the candidate or publishing v0.1.0.
 
@@ -71,7 +71,7 @@ The maintainer or another reviewer can run the walkthrough, record real evidence
 
 ## P05-06 Final Release Candidate Engineering Audit (`2026-12-13`)
 
-**Status:** **APPROVED BY `@ayjed` (`2026-12-14`)** on candidate branch `audit/phase-05-release-candidate` ([PR #27](https://github.com/ayjed/SitePulse/pull/27), awaiting merge into `main` `e026edde5911551e7659f5815f393a609a08fad6`). Does **not** merge PR #27, start `P05-07`, approve Phase 05 overall (`6/7`, `85.7%`), create tags, or publish `v0.1.0`.
+**Status:** **APPROVED BY `@ayjed` (`2026-12-14`)** on candidate branch `audit/phase-05-release-candidate` ([PR #27](https://github.com/ayjed/SitePulse/pull/27), subsequently merged into `main` at `7d7043c16d7074607149b0a893f90331c7b641d4` on `2026-12-14T10:25:33Z`, post-merge CI [49264775728](https://github.com/ayjed/SitePulse/actions/runs/49264775728) `4/4` PASS). Historical `P05-06` gate itself did **not** start `P05-07`, approve Phase 05 overall (`6/7`, `85.7%`), create release tags, or publish `v0.1.0`; `P05-07` (`v0.1.0` preparation) subsequently began on `release/v0.1.0-preparation`.
 
 ### 1. Baseline & Evidence Scope
 
@@ -131,6 +131,6 @@ The maintainer or another reviewer can run the walkthrough, record real evidence
 - **Maintainer:** `@ayjed`
 - **Approval date:** `2026-12-14`
 - **Task:** `P05-06 — Final release candidate verification`
-- **Status:** **APPROVED** (recorded on candidate branch `audit/phase-05-release-candidate` / [PR #27](https://github.com/ayjed/SitePulse/pull/27), pending explicit merge authorization into `main` `e026edde5911551e7659f5815f393a609a08fad6`)
-- **Scope:** Documented `P05-06` engineering audit, resolved findings (`P06-01`–`P06-05`), and accepted technical, operational, external-hosting, and M9 accessibility limitations (`4786c5dea01e846f18c4c6eec8d4b7d2c505b6da` code/test/lockfile tree unchanged; `6/7` / `85.7%` Phase 05 tasks approved; `P05-07` `NOT STARTED`; Phase 05 `IN PROGRESS`).
+- **Status:** **APPROVED & INTEGRATED** (approved `2026-12-14` on `audit/phase-05-release-candidate` / [PR #27](https://github.com/ayjed/SitePulse/pull/27) at `cf5c5607d433de9ab3004cec038a3e71f2af377d` and regular-merged into `main` at `7d7043c16d7074607149b0a893f90331c7b641d4`, post-merge CI [49264775728](https://github.com/ayjed/SitePulse/actions/runs/49264775728) `4/4` PASS)
+- **Scope:** Documented `P05-06` engineering audit, resolved findings (`P06-01`–`P06-05`), and accepted technical, operational, external-hosting, and M9 accessibility limitations (`4786c5dea01e846f18c4c6eec8d4b7d2c505b6da` code/test/lockfile tree unchanged; `6/7` / `85.7%` Phase 05 tasks approved; `P05-07` `IN PROGRESS` on `release/v0.1.0-preparation`; Phase 05 `IN PROGRESS`).
 - **Pre-approval verification (`2026-12-14`):** `ALL_MD_FILES=52 ALL_MD_LINK_ERRORS=0`, `https://forms.gle/746xeHnF58nC2a6B7` responder URL `HTTP/2 200`, `git diff --check` clean, `Pint` passed, `composer validate --strict` & `composer check-platform-reqs --lock` clean (`PHP 8.3.6`), `composer audit` (`0` advisories), `npm audit` (`0` vulnerabilities), zero non-doc/asset changes vs `4786c5d`, and all six `docs/images/*.png` files SHA-256 unchanged since `6fae03d`. Note: publicly observable GitHub GraphQL (`usesCustomOpenGraphImage: false`) and HTML `og:image` still displayed the default GitHub card at `2026-12-14T10:12Z`, preserved distinctly from maintainer `@ayjed`'s `2026-12-14` upload confirmation (`homepage: null` independently verified).

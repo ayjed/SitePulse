@@ -54,38 +54,98 @@ if [[ ! -f "$ARCHIVE" ]]; then
     exit 1
 fi
 
-for cmd in tar php python3; do
+for cmd in tar python3; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
         echo "Required command not found: $cmd" >&2
         exit 1
     fi
 done
 
+if [[ -L "$ARCHIVE" ]]; then
+    echo "Archive path must not be a symlink: $ARCHIVE" >&2
+    exit 1
+fi
+
 if [[ -n "$CHECKSUMS" ]]; then
-    if [[ ! -f "$CHECKSUMS" ]]; then
-        echo "Checksums file not found: $CHECKSUMS" >&2
-        exit 1
-    fi
-    if ! command -v sha256sum >/dev/null 2>&1; then
-        echo "Required command not found: sha256sum" >&2
+    if [[ ! -f "$CHECKSUMS" || -L "$CHECKSUMS" ]]; then
+        echo "Checksums manifest must be an existing regular file (not a symlink): $CHECKSUMS" >&2
         exit 1
     fi
 
-    CHECKSUM_DIR="$(cd "$(dirname "$CHECKSUMS")" && pwd)"
-    CHECKSUM_FILE="$(basename "$CHECKSUMS")"
-    ARCHIVE_NAME="$(basename "$ARCHIVE")"
+    python3 - "$ARCHIVE" "$CHECKSUMS" <<'PY'
+import hashlib
+import hmac
+import os
+import re
+import sys
 
-    if [[ "$(cd "$(dirname "$ARCHIVE")" && pwd)/$ARCHIVE_NAME" != "$CHECKSUM_DIR/$ARCHIVE_NAME" ]]; then
-        echo "Archive and SHA256SUMS must reside in the same directory for verification." >&2
-        exit 1
-    fi
+archive_path, checksums_path = sys.argv[1:3]
 
-    if ! grep -Fq "  $ARCHIVE_NAME" "$CHECKSUMS" && ! grep -Fq " *$ARCHIVE_NAME" "$CHECKSUMS"; then
-        echo "SHA256SUMS does not list archive $ARCHIVE_NAME." >&2
-        exit 1
-    fi
+def fail(message: str) -> None:
+    sys.stderr.write(message + "\n")
+    sys.exit(1)
 
-    (cd "$CHECKSUM_DIR" && sha256sum --strict --ignore-missing -c "$CHECKSUM_FILE")
+archive_dir = os.path.realpath(os.path.dirname(archive_path))
+checksums_dir = os.path.realpath(os.path.dirname(checksums_path))
+if archive_dir != checksums_dir:
+    fail("Archive and SHA256SUMS must reside in the same directory for verification.")
+
+archive_name = os.path.basename(archive_path)
+if not re.fullmatch(r"[A-Za-z0-9._-]+", archive_name) or ".." in archive_name:
+    fail(f"Unsafe archive filename: {archive_name!r}")
+
+try:
+    raw_bytes = open(checksums_path, "rb").read()
+except OSError as exc:
+    fail(f"Unable to read checksums manifest: {exc}")
+
+if b"\x00" in raw_bytes or b"\r" in raw_bytes:
+    fail("Checksum manifest contains forbidden binary, NUL, or CR characters.")
+
+try:
+    text = raw_bytes.decode("utf-8")
+except UnicodeDecodeError as exc:
+    fail(f"Checksum manifest is not valid UTF-8: {exc}")
+
+if not text:
+    fail("Checksum manifest is empty.")
+
+if text.endswith("\n"):
+    text = text[:-1]
+
+lines = text.split("\n")
+if len(lines) != 1 or lines[0] == "":
+    fail(f"Checksum manifest must contain exactly one non-empty record (found {len(lines)}).")
+
+match = re.fullmatch(r"([0-9a-f]{64}) [ *](.+)", lines[0])
+if not match:
+    fail("Malformed SHA256SUMS record; expected exact 64-hex lowercase digest, separator, and basename.")
+
+expected_digest, manifest_name = match.group(1), match.group(2)
+
+if "/" in manifest_name or "\\" in manifest_name or ".." in manifest_name or not re.fullmatch(r"[A-Za-z0-9._-]+", manifest_name):
+    fail(f"Unsafe manifest filename in SHA256SUMS: {manifest_name!r}")
+
+if manifest_name != archive_name:
+    fail(f"SHA256SUMS filename mismatch: expected exact {archive_name!r}, got {manifest_name!r}")
+
+hasher = hashlib.sha256()
+try:
+    with open(archive_path, "rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            hasher.update(chunk)
+except OSError as exc:
+    fail(f"Unable to read archive for SHA-256 verification: {exc}")
+
+actual_digest = hasher.hexdigest()
+if not hmac.compare_digest(actual_digest, expected_digest):
+    fail(f"SHA-256 checksum verification failed for {archive_name}: expected {expected_digest}, got {actual_digest}")
+
+print(f"{archive_name}: OK")
+PY
 fi
 
 export LC_ALL=C TZ=UTC

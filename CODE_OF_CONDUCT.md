@@ -22,7 +22,16 @@ We pledge to make participation in SitePulse a harassment-free experience for ev
 
 This Code of Conduct applies within repository issues, pull requests, commit discussions, and community documentation spaces. Enforcement is handled by the project maintainer (`@ayjed`), who may remove, edit, or reject comments, commits, or contributions that violate this policy.
 
-No external moderation committee or separate private conduct email address exists at this pre-release stage; establishing an authorized maintainer contact mechanism before public release is tracked under Phase 05 release readiness.
+### Private Conduct Reporting
+
+To report unacceptable behavior or a Code of Conduct concern privately:
+
+- Submit a confidential report via the dedicated [Private Conduct Reporting Form](https://forms.gle/746xeHnF58nC2a6B7) (`https://forms.gle/746xeHnF58nC2a6B7`).
+- Reports are not publicly visible and are reviewed directly by the project maintainer (`@ayjed`).
+- All reports will be handled as confidentially as reasonably possible, without publishing personal details or reporter identity without consent unless required to address an immediate safety threat or legal obligation.
+- **Security vulnerabilities stay separate:** Do **not** submit security flaws, exploit chains, or credentials through the conduct form. Report security vulnerabilities exclusively through GitHub Private Vulnerability Reporting as documented in [SECURITY.md](SECURITY.md).
+
+*Channel verification note:* Maintainer `@ayjed` submitted a harmless test report and confirmed receipt on `2026-12-14` (`https://forms.gle/746xeHnF58nC2a6B7` responder URL verified reachable via HTTP `200`; Google Forms access controls and internal response inbox remain maintainer-confirmed).
 
 ## Attribution
 

@@ -46,15 +46,15 @@ Shared hosting compatibility is an **engineering target** that requires empirica
   - `ext-ctype`, `ext-tokenizer`, `ext-session`: Standard PHP runtime requirements.
 
 ### 3.2 Composer, Frontend Build & Package Dependencies
-- **Composer Version:** Composer 2.7+ on the host (or deployment via pre-packaged release zip with pre-built `vendor/` directory).
+- **Composer Version:** Composer 2.7+ on the host (or deployment via the pre-packaged `sitepulse-v0.1.0.tar.gz` production bundle containing locked `--no-dev` `vendor/`, compiled `public/build/`, `LICENSE`, and `THIRD_PARTY_NOTICES.md`).
 - **Dependency Baseline:**
-  - `laravel/framework`: `^13.0` (verified at `v13.44.1`)
+  - `laravel/framework`: `^13.0` (locked and verified at `v13.46.0`)
   - `pestphp/pest`: `^4.0` with `phpunit/phpunit: ^12.5` (verified at `v4.7.8` / `12.5.33`)
   - `livewire/livewire`: `^4.2` (verified at `v4.4.10`)
   - **PHP 8.3+ Compatibility Guard:** `composer.json` excludes `symfony/* >= 8.0` via `"conflict"` declarations (since Symfony 8.0+ requires PHP `>= 8.4.0`), keeping `composer.lock` on Laravel 13's supported **Symfony 7.4 LTS** branch. Using `config.platform.php` instead of `"conflict"` was evaluated and rejected because `config.platform.php` masks real host PHP `< 8.3` checks during `composer install` (verified empirically on PHP `8.2.12`). Real PHP `8.3` and `8.4` execution is scheduled in GitHub Actions CI.
 - **Node.js & Frontend Assets:**
   - Building assets from source (`npm ci && npm run build`) requires **Node.js `^20.19.0 || >=22.12.0`** (CI targets Node `22` LTS; verified locally with Node `v26.13.0` and npm `11.20.0`).
-  - Target hosts without Node.js/npm can deploy pre-built `public/build/` assets generated during CI/packaging.
+  - Target hosts without Node.js/npm can deploy pre-built `public/build/` assets generated during CI/packaging or install from `sitepulse-v0.1.0.tar.gz`, provided the target runtime still satisfies PHP `8.3`/`8.4` and the required extensions above (`composer check-platform-reqs --no-dev --lock`).
 
 ### 3.3 Development Workstation Caveat (Windows Smart App Control)
 - Official `windows.php.net` PHP ZIP distributions are unsigned (`Authenticode Status: NotSigned`). On Windows 11 machines enforcing **Smart App Control** (`VerifiedAndReputableDesktop`), loading unsigned extension DLLs (such as `php_openssl.dll` and `php_fileinfo.dll`) can be blocked (`0xc0e90002`) in restricted or offline sandboxes where cloud reputation is unavailable.

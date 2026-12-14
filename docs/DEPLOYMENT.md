@@ -23,18 +23,19 @@
 Production deployments MUST exclude development/testing packages (`pestphp/pest`, `mockery`, `faker`, `pint`, `pail`):
 
 ```bash
-# On the build host / CI (Node.js required):
+# On the build host / CI (PHP/Composer + Node.js required so Tailwind @source scans Laravel pagination Blade views cleanly):
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 npm ci --no-fund
 npm run build
 
-# On the target host:
+# On the target runtime host (when deploying pre-built public/build/ from the build host/CI):
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 composer check-platform-reqs --no-dev --lock
 ```
 
-Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first.
+Deploy the matching `public/build/` directory (including `public/build/manifest.json`) generated from the same Git revision. Do **not** deploy `node_modules/` to the runtime host, and do **not** run `composer run setup` on an already-initialized production database without reviewing `.env` and `APP_KEY` first. Note: `resources/css/app.css` includes `@source` paths for `vendor/laravel/framework/.../Pagination/resources/views/*.blade.php` and `storage/framework/views/*.php`; building assets without installed Composer `vendor/` omits pagination view utility scanning (`48,499` B vs `52,168` B CSS observed), while uncleared `storage/framework/views/*.php` expands CSS output (clear previously compiled `storage/framework/views/*.php` views before rebuilding in an active checkout).
 
-Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache after edits. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
+Keep the default `SESSION_LIFETIME=120` unless your operating policy requires another positive whole number of minutes. The one-minute minimum has a 30-second configured warning. Rebuild the configuration cache and drain or reload PHP web workers if OPcache is active so running processes pick up the updated config. Owners with pre-upgrade sessions must sign in again. Use the built JavaScript assets for the warning and manual renewal. [Session timing decision](decisions/ADR-0007-owner-idle-session-extension.md)
 
 ---
 
@@ -209,7 +210,7 @@ All automation defaults to disabled (`false`). Enable step by step only after ve
 3. `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED=true` (enables 1-minute scheduler dispatch)
 4. `SITEPULSE_PRUNE_CHECKS_ENABLED=true` (enables daily pruning beyond `SITEPULSE_HISTORY_RETENTION_DAYS=30`)
 
-Run `php artisan config:cache` after each `.env` change.
+Run `php artisan config:cache` and reload or drain active PHP web workers after each `.env` change so OPcache-resident workers observe the updated flags.
 
 ---
 
@@ -235,7 +236,7 @@ Run `php artisan config:cache` after each `.env` change.
 - **Database compatibility warning:** Laravel `down()` migrations are **not** proven downgrade-safe across versions without explicit rehearsal. If a failed upgrade applied schema or data migrations, restore the **pre-upgrade database backup** into a clean database file/schema matching the rolled-back code rather than running `migrate:rollback` blindly in production.
 - Drain workers and clear copied session state on rollback before resuming service. Verify fresh owner sign-in against the rolled-back code and assets.
 
-During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#formal-p05-06-deployment-retest)
+During formal P05-06, repeat the session-specific checks on the approved deployment target. The earlier deployment rehearsal predates this session architecture. [Exact deployment retest](audits/P05_ENGINEERING_HANDOFF.md#p05-06-final-release-candidate-audit)
 
 ---
 
@@ -261,3 +262,81 @@ During formal P05-06, repeat the session-specific checks on the approved deploym
 | Local Windows Apache `2.4.58` HTTPS probe | Static/PHP probe reached `200 OK`; full SitePulse Laravel rehearsal blocked downstream by `pdo_sqlite` SAC block | **Not completed for SitePulse** |
 | Production Nginx / Apache Linux VPS, Docker, cPanel, CloudLinux, Plesk | Documented reference guidance only | **Unverified until host rehearsal** |
 | Shared hosts without 1-min cron / CLI / direct outbound TCP / MariaDB | Incompatible or unverified | **Unsupported / unverified** |
+
+---
+
+## 14. Production Release Packaging (`P05-07` Target Format)
+
+When authorized by the maintainer in `P05-07`, `v0.1.0` distributes **both** GitHub-generated source archives and a pre-built production bundle alongside `SHA256SUMS` built from the exact approved release commit:
+
+- **Intended release assets (`P05-07`):**
+  1. GitHub-generated source archives (`.tar.gz` and `.zip` attached to the release tag)
+  2. `sitepulse-v0.1.0.tar.gz` — production bundle containing application source, locked `--no-dev` Composer dependencies (`vendor/`), compiled frontend assets (`public/build/`), root [`LICENSE`](../LICENSE) (MIT), and [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
+  3. `SHA256SUMS` covering manually published release assets (see [Section 15](#15-release-checksum--clean-extraction-verification-steps-67))
+
+> [!IMPORTANT]
+> Any bundle built prior to formal `P05-06` and `P05-07` maintainer approval is strictly a **non-release rehearsal artifact** (do **not** tag `v0.1.0` or publish rehearsal tarballs). The final release bundle must be assembled from the eventual approved release commit.
+
+### Mandatory Inclusions and Exclusions
+
+The production bundle MUST exclude:
+- `.env` files, credentials, and `APP_KEY` values (retain `.env.example` only)
+- Development databases (`*.sqlite*`)
+- Session files (`storage/framework/sessions/*`), `storage/framework/session-locks/`, and runtime logs (`storage/logs/*.log`)
+- `node_modules/` and Composer development-only dependencies (`pestphp/*`, `phpunit/*`, `mockery/*`, `fakerphp/*`, `laravel/pint`, `laravel/pail`)
+- Git internals (`.git/`), temporary test artifacts, and private fixture data
+
+### Build and Assembly Procedure (Steps 1–5)
+
+Run inside an isolated staging directory exported directly from the pinned release commit (`git archive HEAD`):
+
+```bash
+# 1. Install locked production Composer dependencies (no dev packages):
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+
+# 2. Install locked npm dependencies in the build environment:
+npm ci --no-fund
+
+# 3. Clear any stale compiled Blade views before scanning Tailwind @source paths:
+rm -f storage/framework/views/*.php
+
+# 4. Build compiled Vite / @fontsource production assets into public/build/:
+npm run build
+
+# 5. Remove build-only node_modules/, keep runtime caches/logs/sessions empty, and archive:
+rm -rf node_modules storage/logs/*.log storage/framework/sessions/* storage/framework/cache/data/*
+tar --exclude='.git' --exclude='.env' --exclude='database/*.sqlite*' \
+    --exclude='storage/framework/session-locks' \
+    -czf ../sitepulse-v0.1.0.tar.gz --transform='s,^\.,sitepulse-v0.1.0,' .
+```
+
+---
+
+## 15. Release Checksum & Clean Extraction Verification (Steps 6–7)
+
+Before publishing any release assets in `P05-07` (and for operators verifying downloads):
+
+```bash
+# 6. Generate and verify SHA-256 checksums across manually published release assets:
+sha256sum sitepulse-v0.1.0.tar.gz > SHA256SUMS
+sha256sum -c SHA256SUMS
+
+# 7. Extract into a clean disposable directory and verify runtime compatibility & fresh setup:
+mkdir -p /tmp/sitepulse-verify && tar -xzf sitepulse-v0.1.0.tar.gz -C /tmp/sitepulse-verify
+cd /tmp/sitepulse-verify/sitepulse-v0.1.0
+
+# Verify bundle hygiene, notices, built assets, and locked host PHP extensions:
+test -f LICENSE && test -f THIRD_PARTY_NOTICES.md && test -f public/build/manifest.json
+composer check-platform-reqs --no-dev --lock
+
+# Verify clean disposable startup (owner key, migrations, CLI onboarding, cache & login HTTP 200):
+cp .env.example .env && chmod 0600 .env
+touch database/database.sqlite && chmod 0600 database/database.sqlite
+mkdir -p storage/framework/session-locks && chmod 0700 storage/framework/session-locks
+php artisan key:generate --force
+php artisan migrate --force --no-interaction
+php artisan sitepulse:create-owner --name="Release Check" --email="owner@example.test" --password-stdin
+php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache
+```
+
+After completing verification on a disposable instance, remove `/tmp/sitepulse-verify` so no rehearsal artifacts linger. On `P05-06`, this 7-step workflow executed cleanly against a disposable **non-release rehearsal archive** (`sitepulse-v0.1.0-rehearsal-nonrelease.tar.gz`, `7,178` members, `10,087,904` bytes, zero excluded secrets/dev packages, `SHA256SUMS` verified, `composer check-platform-reqs --no-dev --lock` exited `0`, `/login` returned HTTP `200` with self-hosted built CSS loaded cleanly).

@@ -18,7 +18,9 @@ SitePulse is a self-hosted website uptime, HTTP response-time, and TLS certifica
 
 ## 2. Development Prerequisites
 
-- **PHP `8.3` or `8.4`** with extensions: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `pdo_sqlite` (required by the default local setup and test suite), `pdo_mysql` (optional locally; exercised against MySQL 8.0 in CI), `session`, `tokenizer`, `xml`, and `zip`.
+- **PHP `8.3` or `8.4`** with extensions: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `json`, `libxml`, `mbstring`, `openssl`, `pcre`, `pdo`, `pdo_sqlite` (required by the default local setup and test suite), `pdo_mysql` (optional locally; exercised against MySQL 8.0 in CI), `session`, `tokenizer`, `xml`, and `zip`.
+- **Locked development tooling:** Also verify `date`, `phar`, `reflection`, `simplexml`, and
+`xmlwriter` (run `composer check-platform-reqs --lock` against the actual CLI runtime).
 - **Composer `2.7+`** (maintaining lockfile compatibility on Symfony `7.4` LTS for PHP `8.3`+).
 - **Node.js `^20.19.0 || >=22.12.0` and npm** (`npm ci` and `npm run build`).
 - **Playwright Chromium** (`npm exec -- playwright install chromium`) for browser and accessibility regression tests.

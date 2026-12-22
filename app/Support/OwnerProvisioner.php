@@ -26,6 +26,8 @@ class OwnerProvisioner
 
     /**
      * Determine whether any user account already exists in the database.
+     *
+     * @phpstan-impure
      */
     public function ownerExists(): bool
     {

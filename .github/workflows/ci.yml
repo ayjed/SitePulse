@@ -135,6 +135,10 @@ jobs:
       - name: Check code formatting with Laravel Pint
         run: php vendor/bin/pint --test
 
+      - name: Run static analysis with PHPStan
+        if: matrix.php-version == '8.4'
+        run: php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
       - name: Lint release shell scripts
         if: matrix.php-version == '8.4'
         run: |

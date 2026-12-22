@@ -6,9 +6,21 @@ use App\Enums\CheckResultStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Historical check execution record persisted for each completed monitor probe.
+ *
+ * @property int $id
+ * @property int $monitor_id
+ * @property CheckResultStatus $status
+ * @property int|null $status_code
+ * @property int|null $latency_ms
+ * @property string|null $failure_reason
+ * @property string|null $error_message
+ * @property int $redirects_followed
+ * @property bool $body_truncated
+ * @property Carbon|null $checked_at
  */
 #[Fillable([
     'monitor_id',

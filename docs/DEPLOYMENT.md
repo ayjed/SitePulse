@@ -9,7 +9,8 @@
 
 ## 1. Predeployment Checklist
 
-- Confirm **PHP 8.3 or 8.4** (both CLI and web SAPI) with all required extensions: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `mbstring`, `openssl`, `pdo`, `session`, `tokenizer`, `xml`, plus `pdo_sqlite` (default) or `pdo_mysql` (MySQL 8.0).
+- Confirm **PHP 8.3 or 8.4** (both CLI and web SAPI) with all required extensions: `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `iconv`, `json`, `libxml`, `mbstring`, `openssl`, `pcre`, `pdo`, `session`, `tokenizer`, `xml`, plus `pdo_sqlite` (default) or `pdo_mysql` (MySQL 8.0).
+- Check the locked production platform requirements with `composer check-platform-reqs --no-dev --lock` when Composer is available. Pre-built bundles still depend on the same PHP extensions; confirm the CLI and web SAPI modules directly on hosts without Composer.
 - Confirm **Composer 2.7+** (unless deploying a pre-built release package) and build-host **Node.js `^20.19.0 || >=22.12.0` + npm** for asset compilation.
 - Confirm direct outbound HTTP/HTTPS connectivity (ports `80`, `443`, `8080`, `8443`), DNS resolution, and an up-to-date CA bundle (`curl` and PHP OpenSSL).
 - Confirm **1-minute system cron** access running PHP CLI as an identity aligned with web-SAPI write permissions on `storage/`, `bootstrap/cache/`, and `database/` (for SQLite WAL).

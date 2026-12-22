@@ -44,6 +44,7 @@ Shared hosting compatibility is an **engineering target** that requires empirica
   - `ext-bcmath`: Required for high-precision latency and uptime percentage math.
   - `ext-filter`: Required for IP address validation, CIDR parsing, and sanitization.
   - `ext-ctype`, `ext-tokenizer`, `ext-session`: Standard PHP runtime requirements.
+  - `ext-hash`, `ext-iconv`, `ext-json`, `ext-libxml`, `ext-pcre`, `ext-fileinfo`, `ext-zip`: Required by the locked Composer dependencies (verify with `composer check-platform-reqs --no-dev --lock` when Composer is available; otherwise verify CLI and web SAPI modules directly).
 
 ### 3.2 Composer, Frontend Build & Package Dependencies
 - **Composer Version:** Composer 2.7+ on the host (or deployment via the pre-packaged `sitepulse-v0.1.0.tar.gz` production bundle containing locked `--no-dev` `vendor/`, compiled `public/build/`, `LICENSE`, and `THIRD_PARTY_NOTICES.md`).

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\MonitorStatus;
 use App\Http\Requests\MonitorConfigurationRequest;
 use App\Models\Monitor;
+use App\Models\User;
 use App\Support\SafeHttp\SafeHttpClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -31,10 +32,12 @@ class MonitorController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', Monitor::class);
+        $owner = $request->user();
+        abort_unless($owner instanceof User, 403);
 
         try {
             $monitors = Monitor::query()
-                ->forOwner($request->user())
+                ->forOwner($owner)
                 ->orderBy('name')
                 ->orderBy('id')
                 ->cursorPaginate(self::INDEX_PAGE_SIZE)

@@ -494,7 +494,7 @@ class SafeHttpClient
     /**
      * Validate post-connect peer IP, handle safe body truncation, follow manual redirects, or extract TLS/response.
      *
-     * @return array{response?: SafeHttpResponse, redirectUrl?: string, nextMethod?: string, redirectsFollowed?: int}
+     * @return array{response: SafeHttpResponse}|array{redirectUrl: string, nextMethod: string, redirectsFollowed: int}
      */
     private function evaluateCompletedHop(
         ValidatedUrl $validated,

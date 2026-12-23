@@ -31,6 +31,9 @@ class BoundedSmtpMailManager extends MailManager
             && ($transport->getStream()->isTLS() || $transport->isTlsRequired());
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function getConfig(string $name)
     {
         $config = parent::getConfig($name);

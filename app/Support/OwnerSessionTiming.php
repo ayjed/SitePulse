@@ -13,6 +13,9 @@ final class OwnerSessionTiming
         $session->put(self::DEADLINE, now()->getTimestamp() + self::lifetime());
     }
 
+    /**
+     * @return array{expires_at: int, remaining_seconds: int, warning_seconds: int}|null
+     */
     public static function snapshot(Session $session): ?array
     {
         $deadline = $session->get(self::DEADLINE);

@@ -168,7 +168,7 @@ SitePulse executes owner management via Laravel/Livewire and background monitori
 3. **Synchronous DNS resolution boundary:** `NativeDnsResolver` performs synchronous OS DNS lookups (`dns_get_record`); while a single slow DNS lookup cannot be preempted mid-call, remaining run budgets are checked between boundaries and every resolved A/AAAA record is vetted before connecting.
 4. **Incident & fenced notification dispatcher:** Outage confirmation opens one unique active incident (`open_monitor_id`), and `sitepulse:dispatch-notifications` dispatches alerts via `MAIL_MAILER=smtp` with per-attempt `claim_token` / `claim_version` fencing.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md) for full threat-model and design details.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/SECURITY.md](docs/SECURITY.md) for full threat-model and design details. Continuous integration enforces `PHP 8.3`/`8.4` SQLite WAL and `MySQL 8.0` test suites, Larastan level 8 static analysis, Laravel Pint, `shellcheck` on release scripts, Composer security auditing, and Chromium Playwright browser/accessibility checks ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Deployment Documentation
 

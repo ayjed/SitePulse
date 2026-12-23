@@ -7,9 +7,18 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * Represents a confirmed availability outage lifecycle for a monitored endpoint.
+ *
+ * @property int $id
+ * @property int $monitor_id
+ * @property int|null $open_monitor_id
+ * @property IncidentStatus $status
+ * @property Carbon|null $started_at
+ * @property Carbon|null $resolved_at
+ * @property int|null $duration_seconds
  */
 class Incident extends Model
 {

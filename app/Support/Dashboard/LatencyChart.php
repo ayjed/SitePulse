@@ -22,9 +22,9 @@ final class LatencyChart
     public static function from(Collection $samples): array
     {
         $samples = $samples->reverse()->values();
-        $first = $samples->first()?->checked_at->getTimestamp();
-        $last = $samples->last()?->checked_at->getTimestamp();
-        $span = $samples->isEmpty() ? 0 : $last - $first;
+        $first = $samples->first()?->checked_at?->getTimestamp();
+        $last = $samples->last()?->checked_at?->getTimestamp();
+        $span = ($first === null || $last === null) ? 0 : $last - $first;
         $values = $samples->pluck('latency_ms')->filter(fn (?int $value): bool => $value !== null);
         $maximum = max(20, (int) ceil(($values->max() ?? 0) / 20) * 20);
 
@@ -47,8 +47,9 @@ final class LatencyChart
                 continue;
             }
 
+            $timestamp = $sample->checked_at?->getTimestamp();
             $point = [
-                'x' => $span === 0 ? 360.0 : round(8 + 704 * ($sample->checked_at->getTimestamp() - $first) / $span, 2),
+                'x' => ($span === 0 || $first === null || $timestamp === null) ? 360.0 : round(8 + 704 * ($timestamp - $first) / $span, 2),
                 'y' => round(152 - 144 * $sample->latency_ms / $maximum, 2),
             ];
             $points[] = $point;

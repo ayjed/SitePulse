@@ -47,6 +47,7 @@ class MonitorOverview extends Component
     public function render(): View
     {
         $owner = Auth::user();
+        abort_unless($owner instanceof User, 403);
         $monitors = null;
         $summary = null;
 

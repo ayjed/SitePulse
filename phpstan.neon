@@ -1,0 +1,11 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+
+    level: 5
+
+    # Keep defensive runtime checks (is_string, is_array, instanceof) intact in security-sensitive code.
+    treatPhpDocTypesAsCertain: false

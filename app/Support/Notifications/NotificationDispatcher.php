@@ -10,6 +10,7 @@ use App\Models\Monitor;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Cache;
@@ -114,8 +115,12 @@ final class NotificationDispatcher
 
         $lockTtlSeconds = max(30, (int) config('sitepulse.notification_lock_ttl_seconds', 300));
         $lockStore = config('sitepulse.lock_store');
-        $lock = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)
-            ->lock(self::EXECUTION_LOCK_KEY, $lockTtlSeconds);
+        $store = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)->getStore();
+        if (! $store instanceof LockProvider) {
+            throw new RuntimeException('Configured cache lock store does not support atomic locks.');
+        }
+
+        $lock = $store->lock(self::EXECUTION_LOCK_KEY, $lockTtlSeconds);
 
         if (! $lock->get()) {
             $elapsedMs = $this->elapsedMs($startedAtNs);

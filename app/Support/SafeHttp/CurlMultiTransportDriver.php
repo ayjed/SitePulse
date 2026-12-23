@@ -6,7 +6,6 @@ use App\Support\SafeHttp\Contracts\MultiTransportDriverInterface;
 use Closure;
 use CurlHandle;
 use CurlMultiHandle;
-use RuntimeException;
 
 /**
  * Executes bounded concurrent single-hop cURL transfers via curl_multi with deterministic handle cancellation.
@@ -35,10 +34,6 @@ final class CurlMultiTransportDriver implements MultiTransportDriverInterface
     ): bool {
         $concurrency = max(1, $maxConcurrency);
         $multiHandle = curl_multi_init();
-
-        if (! $multiHandle instanceof CurlMultiHandle) {
-            throw new RuntimeException('Unable to initialize curl_multi handle.');
-        }
 
         /** @var array<int, array{id: int|string, prepared: CurlPreparedHandle}> $active */
         $active = [];

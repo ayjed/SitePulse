@@ -1442,7 +1442,7 @@ PHP;
 
         $filtered = [];
         foreach ($env as $name => $value) {
-            if (! is_string($name) || ! is_string($value) || str_starts_with($name, '=')) {
+            if (str_starts_with($name, '=')) {
                 continue;
             }
 

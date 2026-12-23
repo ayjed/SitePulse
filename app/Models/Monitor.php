@@ -14,8 +14,34 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Monitored HTTP/HTTPS endpoint configuration, telemetry snapshot, and TLS expiry state.
+ *
+ * @property int $id
+ * @property int $user_id
+ * @property string $name
+ * @property string $url
+ * @property int $check_interval_minutes
+ * @property int $timeout_seconds
+ * @property int $expected_status_code_min
+ * @property int $expected_status_code_max
+ * @property bool $is_active
+ * @property MonitorStatus $status
+ * @property int $consecutive_failures
+ * @property int $consecutive_successes
+ * @property Carbon|null $last_checked_at
+ * @property Carbon|null $next_check_at
+ * @property int|null $last_status_code
+ * @property int|null $last_latency_ms
+ * @property Carbon|null $tls_expires_at
+ * @property Carbon|null $tls_last_checked_at
+ * @property Carbon|null $tls_warning_expires_at
+ * @property int $tls_warning_cycle
+ * @property int $revision
+ */
 #[Fillable([
     'name',
     'url',

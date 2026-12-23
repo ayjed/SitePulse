@@ -7,6 +7,7 @@ use App\Enums\IncidentStatus;
 use App\Models\CheckResult;
 use App\Models\Incident;
 use App\Models\Monitor;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -48,8 +49,8 @@ final class MonitorHistory
         $counts = $completed->first();
         $windows = [];
         foreach (array_keys($cutoffs) as $window) {
-            $samples = (int) $counts->{"samples_{$window}"};
-            $successes = (int) $counts->{"successes_{$window}"};
+            $samples = $counts !== null ? (int) $counts->{"samples_{$window}"} : 0;
+            $successes = $counts !== null ? (int) $counts->{"successes_{$window}"} : 0;
             $windows[$window] = [
                 'sampleCount' => $samples,
                 'successfulCount' => $successes,
@@ -137,7 +138,9 @@ final class MonitorHistory
     private function monitor(int $monitorId): Monitor
     {
         Gate::authorize('viewAny', Monitor::class);
-        $monitor = Monitor::query()->forOwner(Auth::user())->findOrFail($monitorId, ['id', 'user_id']);
+        $owner = Auth::user();
+        abort_unless($owner instanceof User, 403);
+        $monitor = Monitor::query()->forOwner($owner)->findOrFail($monitorId, ['id', 'user_id']);
         Gate::authorize('view', $monitor);
 
         return $monitor;

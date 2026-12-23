@@ -21,6 +21,9 @@ final class OwnerSessionTimingController
         return $this->status($request);
     }
 
+    /**
+     * @return array{expires_at: int, remaining_seconds: int, warning_seconds: int}
+     */
     private function validSnapshot(Request $request): array
     {
         // Laravel 13 also accepts a trusted request origin. Require the page's

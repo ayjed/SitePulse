@@ -68,12 +68,14 @@ SitePulse is a self-hosted website uptime, HTTP response-time, and TLS certifica
 ## 5. Testing & Security Regressions
 
 Run applicable suites before pushing:
-- **PHP formatting & Composer checks:**
+- **PHP formatting, static analysis, shell linting & Composer checks:**
   ```bash
   composer validate --strict
   composer check-platform-reqs --lock
   composer audit --locked
   php vendor/bin/pint --test
+  php vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+  bash -n scripts/*.sh && shellcheck -S warning scripts/*.sh
   ```
 - **Complete PHP suite (`Unit`, `Feature`, `Security`, `Integration`):**
   ```bash

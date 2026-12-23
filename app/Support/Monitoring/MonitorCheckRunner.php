@@ -5,12 +5,15 @@ namespace App\Support\Monitoring;
 use App\Models\Monitor;
 use App\Support\SafeHttp\BatchCheckOutcome;
 use App\Support\SafeHttp\BatchCheckTarget;
+use App\Support\SafeHttp\SafeHttpCheckResult;
 use App\Support\SafeHttp\SafeHttpClient;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -66,8 +69,12 @@ final class MonitorCheckRunner
         $batchPersistSize = max(5, min(10, (int) config('sitepulse.batch_persist_size', 10)));
         $lockTtlSeconds = max(60, (int) config('sitepulse.check_lock_ttl_seconds', 600));
         $lockStore = config('sitepulse.lock_store');
-        $lock = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)
-            ->lock(self::EXECUTION_LOCK_KEY, $lockTtlSeconds);
+        $store = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)->getStore();
+        if (! $store instanceof LockProvider) {
+            throw new RuntimeException('Configured cache lock store does not support atomic locks.');
+        }
+
+        $lock = $store->lock(self::EXECUTION_LOCK_KEY, $lockTtlSeconds);
 
         if (! $lock->get()) {
             $elapsedMs = $this->elapsedMs($startedAtNs);
@@ -171,6 +178,7 @@ final class MonitorCheckRunner
             }
             unset($dueMonitors);
 
+            /** @var array<int, array{snapshot: MonitorProbeSnapshot, result: SafeHttpCheckResult, checkedAt: CarbonImmutable}> $buffer */
             $buffer = [];
             $startedCount = 0;
             $completedCount = 0;
@@ -205,6 +213,7 @@ final class MonitorCheckRunner
                 $incidentsOpenedCount += $stats['incidentsOpened'];
                 $incidentsResolvedCount += $stats['incidentsResolved'];
                 $notificationsQueuedCount += $stats['notificationsQueued'];
+                /** @var array<int, array{snapshot: MonitorProbeSnapshot, result: SafeHttpCheckResult, checkedAt: CarbonImmutable}> $buffer */
                 $buffer = [];
             };
 

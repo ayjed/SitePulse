@@ -4,9 +4,11 @@ namespace App\Support\Monitoring;
 
 use App\Models\CheckResult;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -39,8 +41,12 @@ final class CheckHistoryPruner
         $cutoffFormatted = $cutoff->format('Y-m-d H:i:s');
 
         $lockStore = config('sitepulse.lock_store');
-        $lock = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)
-            ->lock(self::EXECUTION_LOCK_KEY, 1800);
+        $store = Cache::store(is_string($lockStore) && $lockStore !== '' ? $lockStore : null)->getStore();
+        if (! $store instanceof LockProvider) {
+            throw new RuntimeException('Configured cache lock store does not support atomic locks.');
+        }
+
+        $lock = $store->lock(self::EXECUTION_LOCK_KEY, 1800);
 
         if (! $lock->get()) {
             Log::info('SitePulse history pruning skipped because a pruning lock is already active.', [

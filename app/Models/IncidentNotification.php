@@ -6,9 +6,24 @@ use App\Enums\IncidentNotificationType;
 use App\Enums\NotificationDeliveryStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Durable notification outbox and delivery audit record for monitor outages, recoveries, and TLS warnings.
+ *
+ * @property int $id
+ * @property int $monitor_id
+ * @property int|null $incident_id
+ * @property IncidentNotificationType $type
+ * @property NotificationDeliveryStatus $delivery_status
+ * @property int $attempts
+ * @property Carbon|null $claimed_at
+ * @property int $claim_version
+ * @property Carbon|null $next_attempt_at
+ * @property Carbon|null $sent_at
+ * @property bool|null $is_success
+ * @property int|null $duration_seconds
+ * @property Carbon|null $tls_expires_at
  */
 class IncidentNotification extends Model
 {

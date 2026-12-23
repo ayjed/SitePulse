@@ -128,7 +128,7 @@ The `SafeHttpClient` isolates and enforces:
 
 ---
 
-## 3. Data Model & Database Schema (Draft)
+## 3. Data Model & Database Schema
 
 ```mermaid
 erDiagram
@@ -236,8 +236,8 @@ erDiagram
 | **Check Latency Budget** | 50 monitors checked in $\le 25\text{ seconds}$ | **PASS (Phase 02 Benchmark):** `760.76 ms` wall (`732 ms` runner) @ concurrency 5 on 50ms loopback endpoints |
 | **Storage Footprint** | $\le 50\text{ MB}$ for 10 monitors over 30 days | **TARGET EXCEEDED @ 1-min:** `68.92 MiB` (`72,265,728` bytes) for 432K rows in SQLite WAL audit; mitigation documented |
 | **SQLite Lock Contention** | Reduced contention between CLI writes & Web reads | **PASS:** WAL (`5000 ms` busy timeout) + `2.08x` faster batch persistence (`67.67 ms` vs `140.61 ms` sequential) |
-| **Database Portability** | 100% schema parity on SQLite and MySQL 8.0+ | **PASS:** Verified on PHP 8.3/8.4 SQLite WAL and PHP 8.3 MySQL 8.0 CI (`283 passed, 1898 assertions`) |
-| **Shared Hosting Compatibility** | Viable operation on CLI-enabled shared hosts | Target requiring empirical deployment testing before release (Phase 05) |
+| **Database Portability** | 100% schema parity on SQLite and MySQL 8.0+ | **PASS:** Verified on PHP 8.3/8.4 SQLite WAL and PHP 8.3 MySQL 8.0 CI (Phase 02 baseline: `283 passed, 1898 assertions`; current suite runs continuously on every PR) |
+| **Shared Hosting Compatibility** | Viable operation on CLI-enabled shared hosts | **Not verified:** commercial shared hosts and MariaDB remain untested; see [HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md) |
 
 ---
 
@@ -248,6 +248,10 @@ Owner session timing uses one application host, database or local file sessions,
 - [ADR-0001: Application Stack and Dependency Compatibility](decisions/ADR-0001-stack.md)
 - [ADR-0002: Safe HTTP Client and SSRF Protection](decisions/ADR-0002-safe-http-client.md)
 - [ADR-0003: Database Storage Strategy, Concurrency, and Data Retention](decisions/ADR-0003-data-retention-and-storage.md)
+- [ADR-0004: Incident State Machine, Flapping Mitigation, and Notification Strategy](decisions/ADR-0004-incident-state-and-alerts.md)
+- [ADR-0005: Phase 03 functional acceptance and accessibility verification deferral](decisions/ADR-0005-phase-03-accessibility-release-gate.md)
+- [ADR-0006: Attribute TLS metadata to the configured HTTPS origin](decisions/ADR-0006-tls-origin-verification.md)
+- [ADR-0007: Accessible owner idle-session extension](decisions/ADR-0007-owner-idle-session-extension.md)
 - [ADR-0004: Incident State Machine and Notification Strategy](decisions/ADR-0004-incident-state-and-alerts.md)
 - [ADR-0007: Accessible owner idle-session extension](decisions/ADR-0007-owner-idle-session-extension.md)
 - Environment Specification: [HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md)

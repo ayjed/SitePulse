@@ -5,7 +5,7 @@ parameters:
     paths:
         - app
 
-    level: 5
+    level: 8
 
     # Keep defensive runtime checks (is_string, is_array, instanceof) intact in security-sensitive code.
     treatPhpDocTypesAsCertain: false

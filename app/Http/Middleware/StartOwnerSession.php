@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Serialize session reads and writes through logout and rotation. Local OS locks
@@ -72,7 +73,7 @@ final class StartOwnerSession extends StartSession
         }
     }
 
-    protected function addCookieToResponse($response, $session)
+    protected function addCookieToResponse(Response $response, Session $session)
     {
         $request = request();
         if ($request->routeIs('owner-session.*')) {

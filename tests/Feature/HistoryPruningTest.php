@@ -122,6 +122,9 @@ test('sitepulse:prune-checks validates CLI arguments and respects overlap lock',
     $this->artisan('sitepulse:prune-checks', ['--chunk' => '-5'])
         ->assertExitCode(2);
 
+    $this->artisan('sitepulse:prune-checks', ['--days' => '999999999999999999999'])
+        ->assertExitCode(2);
+
     $lock = Cache::lock(CheckHistoryPruner::EXECUTION_LOCK_KEY, 1800);
     expect($lock->get())->toBeTrue();
 
@@ -153,4 +156,29 @@ test('daily check-history pruning scheduler stays disabled by default and obeys 
     $listExit = Artisan::call('schedule:list');
     expect($listExit)->toBe(0)
         ->and(Artisan::output())->toContain('sitepulse:prune-checks');
+});
+
+test('CheckHistoryPruner and sitepulse:prune-checks clamp excessive retention windows safely without date underflow', function () {
+    $pruner = app(CheckHistoryPruner::class);
+    $asOf = CarbonImmutable::parse('2026-12-24 12:00:00', 'UTC');
+
+    $maxReport = $pruner->prune(retentionDays: PHP_INT_MAX, asOf: $asOf);
+    expect($maxReport['lockAcquired'])->toBeTrue()
+        ->and($maxReport['retentionDays'])->toBe(CheckHistoryPruner::MAX_RETENTION_DAYS)
+        ->and($maxReport['cutoff']->toDateTimeString())->toBe($asOf->subDays(CheckHistoryPruner::MAX_RETENTION_DAYS)->toDateTimeString());
+
+    $minReport = $pruner->prune(retentionDays: 0, asOf: $asOf);
+    expect($minReport['lockAcquired'])->toBeTrue()
+        ->and($minReport['retentionDays'])->toBe(1)
+        ->and($minReport['cutoff']->toDateTimeString())->toBe($asOf->subDay()->toDateTimeString());
+
+    $exitCode = Artisan::call('sitepulse:prune-checks', ['--days' => '50000']);
+    $output = Artisan::output();
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('exceeds safety ceiling (36500 days); clamping to 36500.')
+        ->and($output)->toContain('retention_days=36500');
+
+    $trimmedExit = Artisan::call('sitepulse:prune-checks', ['--days' => ' 30 ', '--chunk' => ' 500 ']);
+    expect($trimmedExit)->toBe(0)
+        ->and(Artisan::output())->toContain('retention_days=30');
 });

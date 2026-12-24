@@ -16,7 +16,7 @@ class PruneChecksCommand extends Command
      * @var string
      */
     protected $signature = 'sitepulse:prune-checks
-        {--days= : Override check-history retention window in days (>= 1)}
+        {--days= : Override check-history retention window in days (1-36500)}
         {--chunk= : Override chunk batch size for portable deletion (1-5000)}';
 
     /**
@@ -34,12 +34,22 @@ class PruneChecksCommand extends Command
         $days = null;
         if ($daysOption !== null) {
             if (! $this->isPositiveIntegerString($daysOption)) {
-                $this->error('Option --days must be a positive integer.');
+                $this->error('Option --days must be a positive integer between 1 and 36500.');
 
                 return self::INVALID;
             }
 
-            $days = (int) $daysOption;
+            $requestedDays = (int) (is_string($daysOption) ? trim($daysOption) : $daysOption);
+            if ($requestedDays > CheckHistoryPruner::MAX_RETENTION_DAYS) {
+                $this->warn(sprintf(
+                    'Requested retention window (%d days) exceeds safety ceiling (%d days); clamping to %d.',
+                    $requestedDays,
+                    CheckHistoryPruner::MAX_RETENTION_DAYS,
+                    CheckHistoryPruner::MAX_RETENTION_DAYS,
+                ));
+            }
+
+            $days = min(CheckHistoryPruner::MAX_RETENTION_DAYS, $requestedDays);
         }
 
         $chunk = null;
@@ -50,7 +60,7 @@ class PruneChecksCommand extends Command
                 return self::INVALID;
             }
 
-            $requestedChunk = (int) $chunkOption;
+            $requestedChunk = (int) (is_string($chunkOption) ? trim($chunkOption) : $chunkOption);
             if ($requestedChunk > CheckHistoryPruner::MAX_CHUNK_SIZE) {
                 $this->warn(sprintf(
                     'Requested chunk size (%d) exceeds safety ceiling (%d); clamping to %d.',
@@ -91,10 +101,15 @@ class PruneChecksCommand extends Command
             return $value >= 1;
         }
 
-        if (! is_string($value) || preg_match('/^[1-9][0-9]*$/', $value) !== 1) {
+        if (! is_string($value)) {
             return false;
         }
 
-        return (int) $value >= 1;
+        $trimmed = trim($value);
+        if (preg_match('/^[1-9][0-9]*$/', $trimmed) !== 1) {
+            return false;
+        }
+
+        return filter_var($trimmed, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
     }
 }

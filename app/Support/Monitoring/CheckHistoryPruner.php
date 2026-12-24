@@ -20,6 +20,8 @@ final class CheckHistoryPruner
 
     public const MAX_CHUNK_SIZE = 5000;
 
+    public const MAX_RETENTION_DAYS = 36500;
+
     /**
      * Prune check_results rows strictly older than the configured retention window using bounded transactions.
      *
@@ -31,7 +33,7 @@ final class CheckHistoryPruner
         ?CarbonImmutable $asOf = null,
     ): array {
         $effectiveDays = $retentionDays ?? (int) config('sitepulse.history_retention_days', 30);
-        $effectiveDays = max(1, $effectiveDays);
+        $effectiveDays = max(1, min(self::MAX_RETENTION_DAYS, $effectiveDays));
 
         $effectiveChunk = $chunkSize ?? (int) config('sitepulse.prune_batch_size', 1000);
         $effectiveChunk = max(1, min(self::MAX_CHUNK_SIZE, $effectiveChunk));

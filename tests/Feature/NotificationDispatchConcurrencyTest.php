@@ -338,7 +338,9 @@ test('sitepulse:dispatch-notifications enforces batch limits, monotonic deadline
     AcknowledgedMailFake::install();
 
     $this->artisan('sitepulse:dispatch-notifications', ['--limit' => '0'])->assertExitCode(2);
+    $this->artisan('sitepulse:dispatch-notifications', ['--limit' => '999999999999999999999'])->assertExitCode(2);
     $this->artisan('sitepulse:dispatch-notifications', ['--deadline' => '-1'])->assertExitCode(2);
+    $this->artisan('sitepulse:dispatch-notifications', ['--deadline' => '999999999999999999999'])->assertExitCode(2);
 
     $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
     foreach (range(1, 5) as $idx) {
@@ -703,6 +705,50 @@ test('successful final-attempt delivery and concurrent reconciliation fence clea
             ->and($sentRace->is_success)->toBeTrue()
             ->and($sentRace->sent_at)->not->toBeNull()
             ->and($sentRace->attempts)->toBe(3);
+    } finally {
+        Carbon::setTestNow();
+    }
+});
+
+test('NotificationDispatcher clamps extreme tls_expiry_warning_days without date overflow', function () {
+    config([
+        'sitepulse.alerts_enabled' => true,
+        'sitepulse.tls_expiry_warning_days' => PHP_INT_MAX,
+    ]);
+    AcknowledgedMailFake::install();
+
+    try {
+        $now = CarbonImmutable::parse('2026-12-25 01:00:00', 'UTC');
+        Carbon::setTestNow($now);
+
+        $owner = User::factory()->owner()->create(['email' => 'owner@example.test']);
+        $tlsExpiresAt = $now->addDays(10);
+        $monitor = Monitor::factory()->for($owner)->create([
+            'url' => 'https://tls-bounded.example.test/health',
+            'tls_expires_at' => $tlsExpiresAt,
+            'tls_warning_expires_at' => $tlsExpiresAt,
+            'tls_warning_cycle' => 1,
+        ]);
+
+        $notification = IncidentNotification::query()->create([
+            'monitor_id' => $monitor->id,
+            'incident_id' => null,
+            'type' => IncidentNotificationType::TLS_WARNING,
+            'event_key' => "monitor:{$monitor->id}:tls:c1:{$tlsExpiresAt->getTimestamp()}",
+            'channel' => 'mail',
+            'recipient' => $owner->email,
+            'subject' => '[SitePulse] TLS Expiry Warning',
+            'delivery_status' => NotificationDeliveryStatus::PENDING,
+            'attempts' => 0,
+            'is_success' => false,
+            'tls_expires_at' => $tlsExpiresAt,
+        ]);
+
+        $result = app(NotificationDispatcher::class)->dispatchPending();
+        $notification->refresh();
+
+        expect($result['sent'])->toBe(1)
+            ->and($notification->delivery_status)->toBe(NotificationDeliveryStatus::SENT);
     } finally {
         Carbon::setTestNow();
     }

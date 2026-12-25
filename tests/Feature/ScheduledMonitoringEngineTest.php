@@ -122,7 +122,9 @@ test('SCHED-01: registers sitepulse:check-monitors scheduler event and validates
 
     $this->artisan('sitepulse:check-monitors', ['--concurrency' => '0'])->assertExitCode(2);
     $this->artisan('sitepulse:check-monitors', ['--concurrency' => 'abc'])->assertExitCode(2);
+    $this->artisan('sitepulse:check-monitors', ['--concurrency' => '999999999999999999999'])->assertExitCode(2);
     $this->artisan('sitepulse:check-monitors', ['--limit' => '0'])->assertExitCode(2);
+    $this->artisan('sitepulse:check-monitors', ['--limit' => '999999999999999999999'])->assertExitCode(2);
 
     // Clamps concurrency cleanly when requested > 10 ceiling without executing probes if none due.
     $this->artisan('sitepulse:check-monitors', ['--concurrency' => '50', '--limit' => '5'])

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Console\CliOption;
 use App\Support\Notifications\NotificationDispatcher;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -35,13 +36,13 @@ class DispatchNotificationsCommand extends Command
 
         $limit = null;
         if ($limitOption !== null) {
-            if (! $this->isPositiveIntegerString($limitOption)) {
+            $requestedLimit = CliOption::parsePositiveInt($limitOption);
+            if ($requestedLimit === null) {
                 $this->error('Option --limit must be a positive integer.');
 
                 return self::INVALID;
             }
 
-            $requestedLimit = (int) $limitOption;
             $limitCeiling = max(1, (int) config('sitepulse.notification_max_limit', 100));
             if ($requestedLimit > $limitCeiling) {
                 $this->warn("Requested limit ({$requestedLimit}) exceeds safety ceiling ({$limitCeiling}); clamping to {$limitCeiling}.");
@@ -52,13 +53,13 @@ class DispatchNotificationsCommand extends Command
 
         $deadline = null;
         if ($deadlineOption !== null) {
-            if (! $this->isPositiveIntegerString($deadlineOption)) {
+            $requestedDeadline = CliOption::parsePositiveInt($deadlineOption);
+            if ($requestedDeadline === null) {
                 $this->error('Option --deadline must be a positive integer in seconds.');
 
                 return self::INVALID;
             }
 
-            $requestedDeadline = (int) $deadlineOption;
             $deadlineCeiling = max(1, (int) config('sitepulse.notification_max_deadline_seconds', 55));
             if ($requestedDeadline > $deadlineCeiling) {
                 $this->warn("Requested deadline ({$requestedDeadline}s) exceeds safety ceiling ({$deadlineCeiling}s); clamping to {$deadlineCeiling}s.");
@@ -110,18 +111,5 @@ class DispatchNotificationsCommand extends Command
         ));
 
         return self::SUCCESS;
-    }
-
-    private function isPositiveIntegerString(mixed $value): bool
-    {
-        if (is_int($value)) {
-            return $value >= 1;
-        }
-
-        if (! is_string($value) || preg_match('/^[1-9][0-9]*$/', $value) !== 1) {
-            return false;
-        }
-
-        return (int) $value >= 1;
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Console\CliOption;
 use App\Support\Monitoring\MonitorCheckRunner;
 use Illuminate\Console\Command;
 
@@ -33,13 +34,13 @@ class CheckMonitorsCommand extends Command
 
         $concurrency = null;
         if ($concurrencyOption !== null) {
-            if (! $this->isPositiveIntegerString($concurrencyOption)) {
+            $requestedConcurrency = CliOption::parsePositiveInt($concurrencyOption);
+            if ($requestedConcurrency === null) {
                 $this->error('Option --concurrency must be a positive integer between 1 and 10.');
 
                 return self::INVALID;
             }
 
-            $requestedConcurrency = (int) $concurrencyOption;
             $ceiling = min(10, max(1, (int) config('sitepulse.max_concurrency_ceiling', 10)));
             if ($requestedConcurrency > $ceiling) {
                 $this->warn("Requested concurrency ({$requestedConcurrency}) exceeds safety ceiling ({$ceiling}); clamping to {$ceiling}.");
@@ -50,13 +51,12 @@ class CheckMonitorsCommand extends Command
 
         $limit = null;
         if ($limitOption !== null) {
-            if (! $this->isPositiveIntegerString($limitOption)) {
+            $limit = CliOption::parsePositiveInt($limitOption);
+            if ($limit === null) {
                 $this->error('Option --limit must be a positive integer.');
 
                 return self::INVALID;
             }
-
-            $limit = (int) $limitOption;
         }
 
         $report = $runner->run(
@@ -87,10 +87,5 @@ class CheckMonitorsCommand extends Command
         ));
 
         return self::SUCCESS;
-    }
-
-    private function isPositiveIntegerString(mixed $value): bool
-    {
-        return is_string($value) && preg_match('/^[1-9][0-9]*$/', trim($value)) === 1;
     }
 }

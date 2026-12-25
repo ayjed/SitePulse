@@ -24,6 +24,8 @@ final class CheckBatchPersister
 {
     public const MAX_ERROR_MESSAGE_LENGTH = 255;
 
+    public const MAX_TLS_EXPIRY_WARNING_DAYS = 3650;
+
     public function __construct(
         private readonly MonitorStateTransition $stateTransition = new MonitorStateTransition,
     ) {}
@@ -93,7 +95,7 @@ final class CheckBatchPersister
                 ->get()
                 ->keyBy('id');
 
-            $warningDays = max(1, (int) config('sitepulse.tls_expiry_warning_days', 14));
+            $warningDays = max(1, min(self::MAX_TLS_EXPIRY_WARNING_DAYS, (int) config('sitepulse.tls_expiry_warning_days', 14)));
 
             $checkRows = [];
             $persisted = 0;

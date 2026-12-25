@@ -8,6 +8,7 @@ use App\Mail\SitePulseAlertMail;
 use App\Models\IncidentNotification;
 use App\Models\Monitor;
 use App\Models\User;
+use App\Support\Monitoring\CheckBatchPersister;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -439,7 +440,7 @@ final class NotificationDispatcher
     {
         $expiry = $notification->tls_expires_at?->getTimestamp();
         $cycle = max(1, (int) $monitor->tls_warning_cycle);
-        $days = max(1, (int) config('sitepulse.tls_expiry_warning_days', 14));
+        $days = max(1, min(CheckBatchPersister::MAX_TLS_EXPIRY_WARNING_DAYS, (int) config('sitepulse.tls_expiry_warning_days', 14)));
 
         return $expiry !== null
             && ! $monitor->isPaused()

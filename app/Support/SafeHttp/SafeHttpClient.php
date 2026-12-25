@@ -802,7 +802,7 @@ class SafeHttpClient
             return 'HTTP check failed.';
         }
 
-        return strlen($message) > 255 ? substr($message, 0, 252).'...' : $message;
+        return $this->truncateUtf8($message);
     }
 
     private function sanitizeUrlForReport(string $url): string
@@ -811,6 +811,15 @@ class SafeHttpClient
         $sanitized = preg_replace('#^(https?://)[^/?\#@]+@#i', '$1[REDACTED]@', $sanitized) ?? $sanitized;
         $sanitized = trim($sanitized);
 
-        return strlen($sanitized) > 255 ? substr($sanitized, 0, 252).'...' : $sanitized;
+        return $this->truncateUtf8($sanitized);
+    }
+
+    private function truncateUtf8(string $value): string
+    {
+        if (mb_strlen($value, 'UTF-8') <= 255) {
+            return $value;
+        }
+
+        return mb_substr($value, 0, 252, 'UTF-8').'...';
     }
 }

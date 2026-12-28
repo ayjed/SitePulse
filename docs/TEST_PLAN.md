@@ -58,6 +58,23 @@ Automated tests executed against mock sockets and DNS fakes (no live public egre
 - **DB-01 (Cross-Database Due Monitor Prioritization):** Seed database with monitors having `last_checked_at = NULL` (never checked), older timestamps, and recent timestamps. Execute selector query using `ORDER BY (CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END) ASC, last_checked_at ASC` on both SQLite and MySQL test suites. Verify `NULL` records are returned first, followed by oldest timestamps, with zero syntax errors on both database engines.
 - **DB-02 (Atomic Batch Commit & Rollback):** Verify that check results written inside `DB::transaction` either fully commit or rollback cleanly under simulated database exceptions on both SQLite and MySQL.
 
+#### DB-03 MariaDB compatibility
+
+Use an isolated checkout with the locked dependencies, built assets, a fresh test key and no cached configuration. **Never run these commands against a shared or live database.** The suite rebuilds the schema. Use a fresh InnoDB database named `sitepulse_test` and a `sitepulse_ci` account with privileges only on that schema. Supply its disposable password through the environment. Set `APP_ENV=testing`, `DB_CONNECTION=mariadb`, `DB_DATABASE=sitepulse_test`, `DB_USERNAME=sitepulse_ci` and either a private `DB_SOCKET` or loopback host and mapped port. Leave `DB_URL` unset. Verify the effective driver, schema and `SELECT VERSION()` before migrations.
+
+```sh
+php artisan migrate --no-interaction
+php artisan migrate:rollback --no-interaction
+php artisan migrate --no-interaction
+php artisan db:seed --no-interaction
+php vendor/bin/pest tests/Compatibility/MariaDbTest.php --fail-on-empty-test-suite
+php artisan test
+```
+
+Rollback must leave no applied migrations or monitor and session tables. Seeding creates no users. The explicit compatibility file runs outside the transaction-wrapped suites so a second connection can see committed rows. It requires two distinct database connection IDs at the candidate selection barrier, one conditional claim and one fake mail acknowledgement per race, including reclamation of an expired lease. Process-local cache stores expose the database race. This does not guarantee exactly-once SMTP delivery. Verify unique open incidents, unique notification types per incident and session read and invalidation after reconnecting.
+
+Run DB-01 and DB-02 through the full suite, including monitor history, pruning, incident transitions, notification fencing and owner sessions. Retain the existing MySQL 8.0 and SQLite jobs. Record exact versions and counts separately from hosted deployment evidence.
+
 ### 2.3 Incident State Machine & Notification Suite (Phase 02 & Phase 04 Gate)
 - **STATE-01 (Flapping Suppression):** Alternating success $\to$ failure $\to$ success clears transient `PENDING_DOWN` back to `OPERATIONAL` with 0 incidents created and 0 alert emails sent.
 - **STATE-02 (Outage Confirmation).** Two consecutive failures reach `DOWN` and persist one incident and one eligible outage event.

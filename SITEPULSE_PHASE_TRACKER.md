@@ -9,6 +9,8 @@
 **Maintainer:** @ayjed  
 **Git tracking** Tagged [`v0.1.0`](https://github.com/ayjed/SitePulse/releases/tag/v0.1.0) (`6958f1ee7c462e72ad9e54e4e2fb44b8ff753917`) on `main` `ba8d11b429f4be16e829bef1d8ee07dfcf4bd924` (following [PR #28](https://github.com/ayjed/SitePulse/pull/28) over [PR #29](https://github.com/ayjed/SitePulse/pull/29), tree `4b75c86a8068a52ec60e298a2a7134bb86e0627f`); post-publication closure branch `docs/v0.1.0-release-closure`
 
+**Post-release SP-01** Local MariaDB compatibility work is in review. See [DB-03](docs/TEST_PLAN.md#db-03-mariadb-compatibility) and the [tested versions](docs/HOSTING_REQUIREMENTS.md#35-database-requirements). The v0.1.0 approvals and historical deployment scope remain unchanged.
+
 ## Status legend
 - `NOT STARTED`: no work approved
 - `IN PROGRESS`: active and assigned

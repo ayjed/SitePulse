@@ -80,7 +80,9 @@ Shared hosting compatibility is an **engineering target** that requires empirica
 
 ### 3.5 Database Requirements
 - **SQLite (Default):** SQLite 3.35.0+ with WAL mode (`PRAGMA journal_mode = WAL;`). Filesystem write permissions required in `database/` for `-wal` and `-shm` temporary files.
-- **MySQL** MySQL 8.0 is exercised in CI. Use InnoDB, a dedicated schema and a schema-scoped application account. Plan migration privileges and restrict routine application access to that schema. MariaDB and hosted configurations require separate evidence.
+- **MySQL** MySQL 8.0 is exercised in CI. Use InnoDB, a dedicated schema and a schema-scoped application account. Plan migration privileges and restrict routine application access to that schema. Hosted configurations require separate evidence.
+- **MariaDB (SP-01)** Local tests on Ubuntu 24.04 under WSL with PHP 8.3.6, `pdo_mysql`, Laravel's `mariadb` driver and InnoDB exercised 10.11.20, 11.4.14, 11.8.10 and 12.3.4 using isolated Unix sockets. Each passed installation, migration, rollback and reinstallation, empty seeding, database-session persistence and removal, unique constraints, and two-process races for pending and expired claims. See [DB-03](TEST_PLAN.md#db-03-mariadb-compatibility) for reproduction.
+- The [upstream maintenance series](https://mariadb.org/mariadb-server-12-3-11-8-11-4-and-10-11-q4-2026-maintenance-releases/) define the proposed CI matrix. CI tracks patch updates within each series and prints the actual server version. Local results cover only the listed versions. Hosted infrastructure, database TLS, replication and production capacity require separate testing. SQLite remains the default. The 30-day retention default and single-host session locking requirements are unchanged.
 
 ### 3.6 Outbound Network Traffic (Egress)
 - Permit DNS resolution and direct TCP access to the public destinations and ports permitted by SitePulse (80, 443, 8080 and 8443 as needed). Mandatory outbound proxies are incompatible with the probe transport. Verify the host's CA store for HTTPS and authenticated SMTP.

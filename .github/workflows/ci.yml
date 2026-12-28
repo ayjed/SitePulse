@@ -151,7 +151,23 @@ jobs:
           php artisan test
 
   mysql-compatibility:
-    name: PHP 8.3 / MySQL 8.0 Compatibility
+    name: PHP 8.3 / ${{ matrix.label }} Compatibility
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: 'MySQL 8.0', driver: mysql, version: '8.0' }
+          - { label: 'MariaDB 10.11', driver: mariadb, version: '10.11' }
+          - { label: 'MariaDB 11.4', driver: mariadb, version: '11.4' }
+          - { label: 'MariaDB 11.8', driver: mariadb, version: '11.8' }
+          - { label: 'MariaDB 12.3', driver: mariadb, version: '12.3' }
+    env:
+      DB_CONNECTION: ${{ matrix.driver }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: '33306'
+      DB_DATABASE: sitepulse_test
+      DB_USERNAME: sitepulse_ci
+      DB_SERIES: ${{ matrix.version }}
     runs-on: ubuntu-latest
 
     steps:
@@ -194,7 +210,7 @@ jobs:
           npm ci --no-fund
           npm run build
 
-      - name: Start isolated MySQL 8.0 container with masked disposable credentials
+      - name: Start isolated database container with masked disposable credentials
         run: |
           set -euo pipefail
           ROOT_PASS="$(openssl rand -hex 24)"
@@ -213,30 +229,34 @@ jobs:
           MYSQL_PASSWORD=${USER_PASS}
           EOF
 
+          HEALTH="mysqladmin ping -h 127.0.0.1"
+          if [ "$DB_CONNECTION" = mariadb ]; then
+            HEALTH="healthcheck.sh --connect --innodb_initialized"
+          fi
           docker run -d \
-            --name sitepulse-ci-mysql \
+            --name sitepulse-ci-db \
             --restart no \
             -p 127.0.0.1:33306:3306 \
             --env-file "${ENV_FILE}" \
-            --health-cmd="mysqladmin ping -h 127.0.0.1" \
+            --health-cmd="$HEALTH" \
             --health-interval=5s \
             --health-timeout=5s \
             --health-retries=12 \
             --health-start-period=10s \
-            mysql:8.0 >/dev/null
+            "$DB_CONNECTION:$DB_SERIES" >/dev/null
 
           rm -f "${ENV_FILE}"
           echo "DB_PASSWORD=${USER_PASS}" >> "${GITHUB_ENV}"
           unset ROOT_PASS USER_PASS
 
           for attempt in $(seq 1 30); do
-            STATUS="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}starting{{end}}' sitepulse-ci-mysql 2>/dev/null || echo 'unknown')"
+            STATUS="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}starting{{end}}' sitepulse-ci-db 2>/dev/null || echo 'unknown')"
             if [ "${STATUS}" = "healthy" ]; then
-              echo "MySQL 8.0 container is healthy."
+              echo "Database container is healthy."
               break
             fi
             if [ "${attempt}" -eq 30 ]; then
-              echo "MySQL 8.0 container did not reach healthy state (last status: ${STATUS})."
+              echo "Database container did not reach healthy state (last status: ${STATUS})."
               exit 1
             fi
             sleep 2
@@ -245,68 +265,59 @@ jobs:
       - name: Prepare environment file without persisting DB credentials
         run: |
           cp .env.example .env
-          php -r '
-            $env = file_get_contents(".env");
-            $env = preg_replace("/^DB_CONNECTION=.*/m", "DB_CONNECTION=mysql", $env);
-            file_put_contents(".env", $env);
-          '
           php -r 'require "vendor/autoload.php"; exit(\App\Support\EnvironmentSetup::prepare(getcwd() ?: "."));'
 
-      - name: Wait for MySQL 8.0 disposable user readiness
-        env:
-          DB_HOST: 127.0.0.1
-          DB_PORT: '33306'
-          DB_DATABASE: sitepulse_test
-          DB_USERNAME: sitepulse_ci
+      - name: Wait for disposable database user readiness
         run: |
           php -r '
             $dsn = sprintf("mysql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT"), getenv("DB_DATABASE"));
             for ($attempt = 1; $attempt <= 30; $attempt++) {
                 try {
-                    new PDO($dsn, (string) getenv("DB_USERNAME"), (string) getenv("DB_PASSWORD"), [PDO::ATTR_TIMEOUT => 2]);
-                    echo "MySQL ready on attempt {$attempt}." . PHP_EOL;
+                    $pdo = new PDO($dsn, (string) getenv("DB_USERNAME"), (string) getenv("DB_PASSWORD"), [PDO::ATTR_TIMEOUT => 2]);
+                    $version = $pdo->query("SELECT VERSION()")->fetchColumn();
+                    if (!str_starts_with($version, getenv("DB_SERIES").".")
+                        || str_contains($version, "MariaDB") !== (getenv("DB_CONNECTION") === "mariadb")) {
+                        fwrite(STDERR, "Unexpected database engine or series.".PHP_EOL);
+                        exit(1);
+                    }
+                    echo "Ready: {$version}".PHP_EOL;
                     exit(0);
                 } catch (Throwable) {
                     sleep(1);
                 }
             }
-            fwrite(STDERR, "Timed out waiting for MySQL readiness." . PHP_EOL);
+            fwrite(STDERR, "Timed out waiting for database readiness." . PHP_EOL);
             exit(1);
           '
 
-      - name: Run MySQL migrations and verify safe seeding
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: '33306'
-          DB_DATABASE: sitepulse_test
-          DB_USERNAME: sitepulse_ci
+      - name: Run migrations and verify safe seeding
         run: |
-          php artisan migrate:fresh --force --no-interaction
+          php artisan migrate --force --no-interaction
+          php artisan migrate:rollback --force --no-interaction
+          php artisan tinker --execute='if (DB::table("migrations")->exists() || Schema::hasTable("monitors") || Schema::hasTable("sessions")) { exit(1); }'
+          php artisan migrate --force --no-interaction
           php artisan db:seed --force --no-interaction
           php artisan tinker --execute="
             \$driver = DB::getDriverName();
             \$users = DB::table('users')->count();
             echo \"driver={\$driver}, seeded_users={\$users}\" . PHP_EOL;
-            if (\$driver !== 'mysql' || \$users !== 0) {
+            if (\$driver !== getenv('DB_CONNECTION') || \$users !== 0) {
                 exit(1);
             }
           "
 
-      - name: Run test suite against MySQL 8.0
-        env:
-          DB_CONNECTION: mysql
-          DB_HOST: 127.0.0.1
-          DB_PORT: '33306'
-          DB_DATABASE: sitepulse_test
-          DB_USERNAME: sitepulse_ci
+      - name: Race independent MariaDB workers and check constraints and session persistence
+        if: matrix.driver == 'mariadb'
+        run: php vendor/bin/pest tests/Compatibility/MariaDbTest.php --fail-on-empty-test-suite
+
+      - name: Run full test suite
         run: |
           php artisan config:clear --ansi
           php artisan test
 
-      - name: Stop and remove MySQL 8.0 container
+      - name: Stop and remove database container
         if: always()
-        run: docker rm -f sitepulse-ci-mysql >/dev/null 2>&1 || true
+        run: docker rm -f sitepulse-ci-db >/dev/null 2>&1 || true
 
   browser:
     name: Chromium / Browser and Accessibility

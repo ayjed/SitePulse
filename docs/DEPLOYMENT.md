@@ -86,7 +86,7 @@ server {
 ### MySQL 8.0
 - Create a dedicated InnoDB schema (`utf8mb4` / `utf8mb4_unicode_ci`) and a **schema-scoped** user (grant privileges only on that schema; avoid global `SUPER` / root accounts).
 - Set `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT=3306`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
-- MariaDB and managed external MySQL services are outside verified MySQL 8.0 CI coverage until tested independently.
+- MariaDB uses `DB_CONNECTION=mariadb` and `pdo_mysql`. See [local compatibility evidence](HOSTING_REQUIREMENTS.md#35-database-requirements). Rehearse migration, backup and restore on a disposable instance of the intended version before rollout. Managed database services remain unverified.
 
 ---
 
@@ -262,7 +262,7 @@ The P05-06 release-candidate audit is complete. Its session-specific checks and 
 | Local Windows `PHP 8.4.28` / SQLite (`Smart App Control`) | P05-01 smoke succeeded earlier; P05-02 staging blocked on `php_pdo_sqlite.dll` by SAC Event `3033`/`3077`/`3118` | **Blocked under current Windows SAC policy** |
 | Local Windows Apache `2.4.58` HTTPS probe | Static/PHP probe reached `200 OK`; full SitePulse Laravel rehearsal blocked downstream by `pdo_sqlite` SAC block | **Not completed for SitePulse** |
 | Production Nginx / Apache Linux VPS, Docker, cPanel, CloudLinux, Plesk | Documented reference guidance only | **Unverified until host rehearsal** |
-| Shared hosts without 1-min cron / CLI / direct outbound TCP / MariaDB | Incompatible or unverified | **Unsupported / unverified** |
+| Shared hosts without 1-min cron / CLI / direct outbound TCP | Incompatible or unverified | **Unsupported / unverified** |
 
 ---
 

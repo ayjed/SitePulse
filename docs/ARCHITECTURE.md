@@ -237,7 +237,7 @@ erDiagram
 | **Storage Footprint** | $\le 50\text{ MB}$ for 10 monitors over 30 days | **TARGET EXCEEDED @ 1-min:** `68.92 MiB` (`72,265,728` bytes) for 432K rows in SQLite WAL audit; mitigation documented |
 | **SQLite Lock Contention** | Reduced contention between CLI writes & Web reads | **PASS:** WAL (`5000 ms` busy timeout) + `2.08x` faster batch persistence (`67.67 ms` vs `140.61 ms` sequential) |
 | **Database Portability** | 100% schema parity on SQLite and MySQL 8.0+ | **PASS:** Verified on PHP 8.3/8.4 SQLite WAL and PHP 8.3 MySQL 8.0 CI (Phase 02 baseline: `283 passed, 1898 assertions`; current suite runs continuously on every PR) |
-| **Shared Hosting Compatibility** | Viable operation on CLI-enabled shared hosts | **Not verified:** commercial shared hosts and MariaDB remain untested; see [HOSTING_REQUIREMENTS.md](HOSTING_REQUIREMENTS.md) |
+| **Shared Hosting Compatibility** | Viable operation on CLI-enabled shared hosts | Commercial shared hosting remains unverified. [Local MariaDB tests](HOSTING_REQUIREMENTS.md#35-database-requirements) cover database behaviour only. |
 
 ---
 

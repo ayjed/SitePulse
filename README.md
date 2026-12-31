@@ -70,7 +70,7 @@ composer check-platform-reqs --no-dev --lock   # optional if Composer 2.7+ is in
 3. **Point web server root to `public/` and warm Laravel caches:** Configure Nginx/Apache DocumentRoot strictly to `<app-root>/public` with HTTPS termination, then run `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache`.
 4. **Configure 1-minute scheduler and authenticated SMTP alerts:** Install `* * * * * /usr/bin/php /var/www/sitepulse/artisan schedule:run >> /dev/null 2>&1` under a permissions-aligned cron user, configure `MAIL_MAILER=smtp` with `MAIL_SCHEME=smtps` (or `MAIL_SCHEME=smtp` + `MAIL_REQUIRE_TLS=true`), verify `/up`, `/login`, and backups, and explicitly set `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` to `true` before rebuilding `config:cache` and reloading OPcache workers.
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for the full production hardening checklist and verified versus unverified hosting limitations (commercial shared hosts and MariaDB remain untested; multi-host deployments and network-filesystem session locks are unsupported).
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for the full production hardening checklist and verified versus unverified hosting limitations (see the MariaDB compatibility evidence below). Commercial shared hosting remains unverified. Multi-host deployments and network-filesystem session locks are unsupported.
 
 ## Quick Start (Local Development)
 
@@ -140,7 +140,8 @@ For reliable monitoring, ensure the scheduler is running and scheduled checks ar
 | **Ubuntu Linux + PHP `8.3` / `8.4` + SQLite (WAL)** | **CI-verified** | Default storage profile with `5000 ms` busy timeout (`ci.yml` + deployment rehearsal). |
 | **Ubuntu Linux + PHP `8.3` + MySQL `8.0`** | **CI-verified** | Verified across migrations, claim locks, and full test suite (`ci.yml`, `MySQL 8.0.46`). |
 | **Chromium, Edge & Narrator UI** | **Gate Approved (M9 Scope)** | Playwright + `@axe-core/playwright` (`38/38`) and maintainer `M1`–`M8` (`445/445`) / `M9-S1`–`M9-S3` checks approved `2026-12-13` under documented scope and accepted limitations (Firefox/NVDA optional; not independent WCAG certification — see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)). |
-| **MariaDB & Commercial Shared Hosting** | **Not verified** | Untested; compatible hosts must permit outbound HTTPS (`curl`), one-minute cron execution, and authenticated SMTP. |
+| **MariaDB** | **Local and CI tests** | See the [tested server versions and limitations](docs/HOSTING_REQUIREMENTS.md#35-database-requirements). |
+| **Commercial shared hosting** | **Unverified** | Hosts must permit outbound HTTPS, one-minute cron and authenticated SMTP. |
 
 See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server extension and hosting requirements.
 
@@ -181,7 +182,7 @@ Review the full operator runbook and hosting constraints before any deployment o
 
 - **Private vulnerability reporting:** GitHub Private Vulnerability Reporting is enabled (`https://github.com/ayjed/SitePulse/security/advisories/new`). Follow [SECURITY.md](SECURITY.md) — never report vulnerabilities in public issues or pull requests.
 - **SMTP timeout & retry semantics:** External alerts require `MAIL_MAILER=smtp` with verified implicit TLS or mandatory STARTTLS and use a bounded `1–5` second Symfony **socket inactivity timeout** (not an absolute end-to-end delivery deadline). Under bounded retries (default `3` total claims, `60s`/`120s` backoff), transient 4xx or unconfirmed disconnects retry, 5xx errors fail terminally, and a lost final acknowledgement or database write failure after SMTP acceptance can produce **duplicate external acceptance**, **terminal failure**, or **ambiguous acceptance**. Remote SMTP acceptance does **not** guarantee inbox delivery.
-- **Known release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` and `P05-07` (`v0.1.0` published `2026-12-14`) are complete under preserved hosting limitations; MariaDB, commercial shared hosting, live external cron, and multi-host deployments are unverified or unsupported; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
+- **Known release boundaries:** `P05-05` accessibility gate is approved (`2026-12-13`) under the documented Edge + Windows Narrator + Chromium Playwright M9 scope with accepted evidence limitations (not independent WCAG certification; see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)); `P05-06` and `P05-07` (`v0.1.0` published `2026-12-14`) are complete under preserved hosting limitations; the original release evidence excluded MariaDB, commercial shared hosting, live external cron and multi-host deployments; and synchronous OS DNS resolution remains bound by PHP stream lookup semantics.
 
 ## Contributing & Governance
 

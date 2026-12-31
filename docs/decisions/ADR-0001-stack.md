@@ -43,7 +43,7 @@ Adopt **Laravel 13.x on PHP 8.3+**:
 2. **Framework:** Laravel 13.x.
 3. **Frontend:** Server-rendered Blade components styled with Tailwind CSS; Livewire 4 (`^4.2`) evaluated for dynamic metrics with Blade polling fallback.
 4. **Testing Suite:** Pest 4.x with PHPUnit 12 (actual package resolution verified in Phase 01).
-5. **Database Driver:** SQLite as zero-configuration default; MySQL 8.0+ / MariaDB 10.5+ fully supported via integration tests.
+5. **Database Driver:** SQLite remains the zero-configuration default. MySQL 8.0+ and MariaDB 10.5+ are the original portability targets. SP-01 limits verification claims to the [actually exercised versions](../HOSTING_REQUIREMENTS.md#35-database-requirements).
 6. **Task Scheduling:** System cron invoking `php artisan schedule:run` once per minute.
 7. **Hosting Targets:** Documented in `docs/HOSTING_REQUIREMENTS.md`. Shared hosting compatibility is an engineering target requiring real-world deployment testing.
 

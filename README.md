@@ -70,7 +70,7 @@ composer check-platform-reqs --no-dev --lock   # optional if Composer 2.7+ is in
 3. **Point web server root to `public/` and warm Laravel caches:** Configure Nginx/Apache DocumentRoot strictly to `<app-root>/public` with HTTPS termination, then run `php artisan config:cache && php artisan route:cache && php artisan view:cache && php artisan event:cache`.
 4. **Configure 1-minute scheduler and authenticated SMTP alerts:** Install `* * * * * /usr/bin/php /var/www/sitepulse/artisan schedule:run >> /dev/null 2>&1` under a permissions-aligned cron user, configure `MAIL_MAILER=smtp` with `MAIL_SCHEME=smtps` (or `MAIL_SCHEME=smtp` + `MAIL_REQUIRE_TLS=true`), verify `/up`, `/login`, and backups, and explicitly set `SITEPULSE_SCHEDULED_CHECKS_ENABLED`, `SITEPULSE_ALERTS_ENABLED`, `SITEPULSE_SCHEDULED_NOTIFICATIONS_ENABLED`, and `SITEPULSE_PRUNE_CHECKS_ENABLED` to `true` before rebuilding `config:cache` and reloading OPcache workers.
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for the full production hardening checklist and verified versus unverified hosting limitations (see the local MariaDB evidence below). Commercial shared hosting remains unverified. Multi-host deployments and network-filesystem session locks are unsupported.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for the full production hardening checklist and verified versus unverified hosting limitations (see the MariaDB compatibility evidence below). Commercial shared hosting remains unverified. Multi-host deployments and network-filesystem session locks are unsupported.
 
 ## Quick Start (Local Development)
 
@@ -140,7 +140,7 @@ For reliable monitoring, ensure the scheduler is running and scheduled checks ar
 | **Ubuntu Linux + PHP `8.3` / `8.4` + SQLite (WAL)** | **CI-verified** | Default storage profile with `5000 ms` busy timeout (`ci.yml` + deployment rehearsal). |
 | **Ubuntu Linux + PHP `8.3` + MySQL `8.0`** | **CI-verified** | Verified across migrations, claim locks, and full test suite (`ci.yml`, `MySQL 8.0.46`). |
 | **Chromium, Edge & Narrator UI** | **Gate Approved (M9 Scope)** | Playwright + `@axe-core/playwright` (`38/38`) and maintainer `M1`–`M8` (`445/445`) / `M9-S1`–`M9-S3` checks approved `2026-12-13` under documented scope and accepted limitations (Firefox/NVDA optional; not independent WCAG certification — see [P05_05_ACCESSIBILITY_EVIDENCE.md](docs/audits/P05_05_ACCESSIBILITY_EVIDENCE.md)). |
-| **MariaDB** | **Local tests only** | See the [tested server versions and limitations](docs/HOSTING_REQUIREMENTS.md#35-database-requirements). |
+| **MariaDB** | **Local and CI tests** | See the [tested server versions and limitations](docs/HOSTING_REQUIREMENTS.md#35-database-requirements). |
 | **Commercial shared hosting** | **Unverified** | Hosts must permit outbound HTTPS, one-minute cron and authenticated SMTP. |
 
 See [docs/HOSTING_REQUIREMENTS.md](docs/HOSTING_REQUIREMENTS.md) for server extension and hosting requirements.

@@ -71,6 +71,14 @@ php vendor/bin/pest tests/Compatibility/MariaDbTest.php --fail-on-empty-test-sui
 php artisan test
 ```
 
+**Logical recovery regression.** After seeding and before the worker tests, run the following only in the disposable MariaDB CI container with its generated root credential. The application account remains scoped to `sitepulse_test`.
+
+```sh
+docker exec -i sitepulse-ci-db bash -s < tests/Support/mariadb-restore.sh
+```
+
+The script copies DDL and the migration ledger into a new `sp_fixture` schema, adds synthetic owner, monitor, history, incident and outbox rows and streams a single-transaction dump into a separate new `sp_restore` schema. It compares deterministic exports, checks linked rows and exercises deletion cascades on the restored copy while checking the source history survives. Existing scratch schemas cause failure. Exit traps remove only schemas created by the test. Discard the container after the job, including on interruption. This tests same-version logical recovery, not production backup storage, encryption, cross-version upgrades or recovery time.
+
 Rollback must leave no applied migrations or monitor and session tables. Seeding creates no users. The explicit compatibility file runs outside the transaction-wrapped suites so a second connection can see committed rows. It requires two distinct database connection IDs at the candidate selection barrier, one conditional claim and one fake mail acknowledgement per race, including reclamation of an expired lease. Process-local cache stores expose the database race. This does not guarantee exactly-once SMTP delivery. Verify unique open incidents, unique notification types per incident and session read and invalidation after reconnecting.
 
 Run DB-01 and DB-02 through the full suite, including monitor history, pruning, incident transitions, notification fencing and owner sessions. Retain the existing MySQL 8.0 and SQLite jobs. Record exact versions and counts separately from hosted deployment evidence.

@@ -306,6 +306,10 @@ jobs:
             }
           "
 
+      - name: Verify isolated MariaDB logical backup and restore
+        if: matrix.driver == 'mariadb'
+        run: docker exec -i sitepulse-ci-db bash -s < tests/Support/mariadb-restore.sh
+
       - name: Race independent MariaDB workers and check constraints and session persistence
         if: matrix.driver == 'mariadb'
         run: php vendor/bin/pest tests/Compatibility/MariaDbTest.php --fail-on-empty-test-suite

@@ -157,9 +157,9 @@ jobs:
       matrix:
         include:
           - { label: 'MySQL 8.0', driver: mysql, version: '8.0' }
-          - { label: 'MariaDB 10.11', driver: mariadb, version: '10.11' }
-          - { label: 'MariaDB 11.4', driver: mariadb, version: '11.4' }
-          - { label: 'MariaDB 11.8', driver: mariadb, version: '11.8' }
+          - { label: 'MariaDB 10.11', driver: mariadb, version: '10.11', restore: '11.4' }
+          - { label: 'MariaDB 11.4', driver: mariadb, version: '11.4', restore: '11.8' }
+          - { label: 'MariaDB 11.8', driver: mariadb, version: '11.8', restore: '12.3' }
           - { label: 'MariaDB 12.3', driver: mariadb, version: '12.3' }
     env:
       DB_CONNECTION: ${{ matrix.driver }}
@@ -309,6 +309,24 @@ jobs:
       - name: Verify isolated MariaDB logical backup and restore
         if: matrix.driver == 'mariadb'
         run: docker exec -i sitepulse-ci-db bash -s < tests/Support/mariadb-restore.sh
+
+      - name: Restore into isolated MariaDB ${{ matrix.restore }}
+        if: matrix.restore != ''
+        env:
+          TARGET: ${{ matrix.restore }}
+        run: |
+          set -euo pipefail
+          MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$MYSQL_ROOT_PASSWORD"
+          export MYSQL_ROOT_PASSWORD
+          container=$(docker run -d --network none --restart no -e MYSQL_ROOT_PASSWORD \
+            -e MYSQL_DATABASE=sitepulse_restore_test "mariadb:$TARGET")
+          trap 'docker rm -fv "$container" >/dev/null' EXIT
+          unset MYSQL_ROOT_PASSWORD
+          timeout 120 bash -c 'until docker exec "$1" healthcheck.sh --connect --innodb_initialized; do sleep 2; done' _ "$container"
+          script=tests/Support/mariadb-restore.sh
+          docker exec -i sitepulse-ci-db bash -s -- export < "$script" |
+            docker exec -i "$container" bash -c "$(cat "$script")" _ import "$TARGET"
 
       - name: Race independent MariaDB workers and check constraints and session persistence
         if: matrix.driver == 'mariadb'
